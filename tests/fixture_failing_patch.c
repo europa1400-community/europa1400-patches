@@ -1,7 +1,7 @@
 /* Test patch that hooks target_mul and then fails: the loader must remove its hook again. */
 #include <windows.h>
 
-#include "e1400patch/patch_api.h"
+#include "api_v1.h"
 
 static int(__cdecl *g_mul)(int, int);
 

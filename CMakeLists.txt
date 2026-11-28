@@ -64,9 +64,24 @@ target_compile_definitions(e1400patch_core PUBLIC E1400PATCH_VERSION="${E1400PAT
 target_link_libraries(e1400patch_core PUBLIC bcrypt)
 
 # Loader runtime: e1400patch.dll
-add_library(e1400patch_loader SHARED src/loader/loader.c)
+add_library(e1400patch_loader SHARED src/loader/loader.c src/loader/memory.c)
+target_include_directories(e1400patch_loader PRIVATE vendor/minhook/src)
 target_link_libraries(e1400patch_loader PRIVATE e1400patch_core minhook)
+if(MSVC)
+    target_sources(e1400patch_loader PRIVATE src/loader/loader.def)
+elseif(MINGW)
+    target_link_options(e1400patch_loader PRIVATE -Wl,--kill-at)
+endif()
 set_target_properties(e1400patch_loader PROPERTIES OUTPUT_NAME e1400patch RUNTIME_OUTPUT_DIRECTORY "${E1400_STAGE_LOADER}")
+
+# Native x86 launch bridge, installed beside the runtime.
+add_executable(e1400patch_launch src/launcher/launch.c)
+target_link_libraries(e1400patch_launch PRIVATE shell32 psapi)
+if(MINGW)
+    target_link_options(e1400patch_launch PRIVATE -municode)
+endif()
+set_target_properties(e1400patch_launch PROPERTIES OUTPUT_NAME e1400patch-launch
+    RUNTIME_OUTPUT_DIRECTORY "${E1400_STAGE_LOADER}")
 
 # server.dll shim
 add_library(e1400patch_server_shim SHARED src/shims/server/server_shim.c src/shims/server/server.def)

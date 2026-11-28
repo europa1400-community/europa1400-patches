@@ -38,5 +38,7 @@ cmake --build $BuildDir
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 if ($Test) {
     ctest --test-dir $BuildDir --output-on-failure
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    uv run python -m unittest discover -s tests -p test_build_tools.py
     exit $LASTEXITCODE
 }

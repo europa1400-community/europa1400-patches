@@ -34,3 +34,28 @@ in the replayer or new recordings with the fix active, documented with the patch
 
 `./scripts/install-dev.ps1` installs the build into `GAME_DIR` (non-destructive) and shows the status; the VS Code task
 "Run game" starts it, "Show loader log" shows the log. `./scripts/install-dev.ps1 -Uninstall` removes it again.
+
+## Executable launch bridge
+
+CTest `launch` starts a source-built fixture executable through the native x86 launcher. A fixture mod hooks its
+`GetTickCount` import and edits a fixture-owned startup constant through API v2; the fixture writes both observed values
+on entering `main`, proving that the game target was attached and modified before gameplay starts. The same test checks disabled patches, unknown builds, paths containing spaces, and
+missing-runtime and rejected-initialization failures without starting the fixture. It uses no game files.
+
+After building, verify a real game with the updated manager's Play button for both renderers. Check that the log records
+`attach game`, then host, leave, and host again: game hooks must remain active while server hooks detach and reattach.
+Check Windows compatibility settings/elevation and Linux/Wine separately; the fixture does not establish those results.
+
+## API v2 transactions and SDK
+
+CTest `edits_*` uses our own code/data fixture with an API v2 consumer. Cases cover queued visibility, replacement-buffer
+ownership, malformed requests, wrong targets, undeclared symbols, expected-hash/live-symbol mismatches, relocations and
+IAT rejection, normal and hot-patch hook conflicts, independent mods, dependency failures/cycles, cross-page protection
+restoration, detach and repeated attach. A separate test runtime injects protection, write, cache, restoration and hook
+activation failures; controls are compiled out of the shipped runtime. A child-process test verifies that an unrecoverable
+rollback logs a fatal error and exits instead of continuing. Legacy fixture modules use the frozen `tests/api_v1.h` SDK.
+The public SDK example is also compiled by the test build.
+
+`python -m unittest discover -s tests -p test_build_tools.py` tests patch-site aliases, offline edit hashes, build identity
+checks and SDK/release packaging with synthetic source-built data. It is part of `scripts/build.ps1 -Test` and CI.
+These tests do not establish real-game compatibility for a new patch; each game patch still needs its own evidence.

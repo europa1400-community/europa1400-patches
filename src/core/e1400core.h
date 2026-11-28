@@ -72,6 +72,7 @@ typedef struct E1400Image {
     uint32_t image_size;
     uint32_t text_rva, text_size; /* first executable section */
     uint8_t *relocated;           /* bit per RVA: byte of a relocated absolute address */
+    uint8_t *relocation_starts;   /* bit per RVA: start of a HIGHLOW relocation */
 } E1400Image;
 
 int e1400_image_load(const char *path, E1400Image *image);

@@ -22,6 +22,7 @@ import argparse
 import configparser
 import hashlib
 import json
+import re
 import shutil
 import sys
 import zipfile
@@ -71,7 +72,12 @@ def main() -> int:
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     version = (ROOT / args.build / "version.txt").read_text().strip()  # written by CMake
-    release = {"version": version, "packages": []}
+    api = int(
+        re.search(
+            r"#define E1400_PATCH_API_VERSION (\d+)", (ROOT / "include/e1400patch/patch_api.h").read_text()
+        ).group(1)
+    )
+    release = {"version": version, "patch_api": api, "packages": []}
     written: list[Path] = []
 
     def fill_loader(archive: zipfile.ZipFile) -> None:
@@ -79,9 +85,16 @@ def main() -> int:
         archive.write(ROOT / "LICENSE", "e1400patch/LICENSE.txt")
         archive.write(ROOT / "vendor" / "minhook" / "LICENSE.txt", "e1400patch/THIRD-PARTY-MinHook.txt")
         archive.write(ROOT / "package" / "INSTALL.txt", "e1400patch/INSTALL.txt")
+        archive.write(ROOT / "include/e1400patch/patch_api.h", "e1400patch/sdk/include/e1400patch/patch_api.h")
+        archive.write(ROOT / "docs/api-v2.md", "e1400patch/sdk/API.md")
+        add_tree(archive, ROOT / "examples/memory-edit", "e1400patch/sdk/examples/memory-edit")
+        for tool in ("edit_hash.py", "build_table.py"):
+            archive.write(ROOT / "tools" / tool, f"e1400patch/sdk/tools/{tool}")
 
     written += write_zip(out, "e1400patch", version, fill_loader)
-    release["packages"].append({"id": "e1400patch", "kind": "loader", "version": version, "archive": "e1400patch.zip"})
+    release["packages"].append(
+        {"id": "e1400patch", "kind": "loader", "version": version, "api": api, "archive": "e1400patch.zip"}
+    )
 
     for kind_dir in ("patches", "mods"):
         for directory in sorted((stage / kind_dir).glob("*")) if (stage / kind_dir).exists() else []:
@@ -91,7 +104,10 @@ def main() -> int:
             patch = info["patch"]
             patch_id, patch_version = patch.get("id"), patch.get("version", "0.0.0")
             written += write_zip(
-                out, patch_id, patch_version, lambda archive, d=directory, k=kind_dir, i=patch_id: add_tree(archive, d, f"{k}/{i}")
+                out,
+                patch_id,
+                patch_version,
+                lambda archive, d=directory, k=kind_dir, i=patch_id: add_tree(archive, d, f"{k}/{i}"),
             )
             release["packages"].append(
                 {
@@ -99,6 +115,7 @@ def main() -> int:
                     "kind": patch.get("kind", "patch"),
                     "name": patch.get("name", patch_id),
                     "version": patch_version,
+                    "api": patch.getint("api"),
                     "targets": patch.get("targets", ""),
                     "builds": dict(info["builds"]) if info.has_section("builds") else {},
                     "requires": ["e1400patch"] + [r.strip() for r in patch.get("requires", "").split(",") if r.strip()],

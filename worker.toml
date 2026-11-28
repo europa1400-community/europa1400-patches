@@ -1,0 +1,8 @@
+# Windows validation from Linux: worker run test
+project = "europa1400-patches"
+lane = "main"
+
+[tasks.test]
+argv = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/build.ps1", "-Test"]
+timeout = "15m"
+description = "Build with MSVC x86 and run CTest (no game files)"
