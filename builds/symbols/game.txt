@@ -1,0 +1,3 @@
+# Reviewed scene-load fade flags argument at VA 0x00526d1b.
+# load_progress_callback starts at VA 0x00526bf0 (German Gold executable).
+fade_load_flags=load_progress_callback+0x12b

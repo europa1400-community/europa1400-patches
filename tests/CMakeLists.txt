@@ -1,4 +1,8 @@
 # Tests without game files (they also run in CI).
+add_executable(test_fadefix test_fadefix.c ../patches/fadefix/fadefix.c)
+target_include_directories(test_fadefix PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME fadefix COMMAND test_fadefix)
+
 add_library(fixture_target SHARED fixture_target.c)
 set_target_properties(fixture_target PROPERTIES PREFIX "")
 add_library(fixture_patch SHARED fixture_patch.c)

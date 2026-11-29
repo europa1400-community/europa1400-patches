@@ -6,4 +6,5 @@ README describing what the original does wrong and how the patch was tested. Cre
 
 | Patch | Target | What it fixes |
 |---|---|---|
+| [fadefix](fadefix/README.md) | game (launch bridge) | building-load fades leak slots until the screen fade pool fills and later fade creation crashes |
 | [netfix](netfix/README.md) | server (host only) | messages split by VPN/Internet connections break the session; buffer overrun on invalid lengths; Nagle delay |
