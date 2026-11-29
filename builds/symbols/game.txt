@@ -1,3 +1,32 @@
 # Reviewed scene-load fade flags argument at VA 0x00526d1b.
 # load_progress_callback starts at VA 0x00526bf0 (German Gold executable).
 fade_load_flags=load_progress_callback+0x12b
+
+# Scrollable message filter UI prototype.
+message_filter_panel
+ui_pump
+ui_create_image
+ui_set_label
+d2_SetElementValue
+d2_GetElementValue
+d2_SetForm
+ui_scrollbar_create
+ui_window_scroll_by
+
+# Employee notification classification and receive-side filtering.
+format_text
+building_find_master
+post_message_to_person
+he_MessageBoxQuickjump
+msg_is_filtered
+he_post
+mf_creature_death=person_round_update+0x15c
+mf_employee_death_1=person_round_update+0x47d
+mf_alchemist_death=person_round_update+0x735
+mf_employee_death_2=person_round_update+0x78b
+mf_accident_creature_death=accident_result+0x129
+mf_accident_death=accident_result+0x14b
+mf_serious_injury=accident_result+0x258
+mf_creature_injury=accident_result+0x2a5
+mf_worker_injury=accident_result+0x2f0
+mf_scripted_death=HE_KILL_PLAYER_finish+0x135

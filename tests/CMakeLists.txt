@@ -90,3 +90,10 @@ add_dependencies(test_edits fixture_sdk_example)
 add_test(NAME edits_production COMMAND test_edits
     $<TARGET_FILE:e1400patch_loader> $<TARGET_FILE:fixture_target> $<TARGET_FILE:fixture_edit_patch>
     "${CMAKE_BINARY_DIR}/test-work" production)
+
+add_executable(test_messagefilter test_messagefilter.c)
+add_test(NAME messagefilter_wheel COMMAND test_messagefilter)
+
+add_executable(test_messagefilter_notifications test_messagefilter_notifications.c)
+target_include_directories(test_messagefilter_notifications PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME messagefilter_notifications COMMAND test_messagefilter_notifications)
