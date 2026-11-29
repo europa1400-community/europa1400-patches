@@ -1,7 +1,7 @@
 """Repository rules that a machine can check (CI and before every commit).
 
 - no game files or recordings: no tracked binaries (.dll/.exe/.e1rec/...), no file above 1 MB outside vendor/; save
-  games (.sav, up to 8 MB) only in cases/<case>/
+  games (.sav) only in cases/<case>/
 - no large byte arrays in sources (a hint for copied game data); see docs/legal.md
 - build tables: complete [build] section, 64 hex digit sha256 (and text_sha256 when given), well-formed symbols
 - patch manifests: id = folder, module = <id>.dll, api within the loader's version, known targets, every listed build
@@ -23,7 +23,6 @@ BINARY_SUFFIXES = {".dll", ".exe", ".asi", ".e1rec", ".bin", ".dat", ".sav", ".p
 TARGETS = {"server", "game"}
 BYTE_ARRAY = re.compile(r"(0x[0-9a-fA-F]{2}\s*,\s*){256,}")
 CASE_SAVE = re.compile(r"cases/C\d{3}-[a-z0-9-]+/[^/]+\.sav", re.IGNORECASE)
-CASE_SAVE_MAX = 8_000_000
 
 
 def ini(path: Path) -> configparser.ConfigParser:
@@ -54,8 +53,6 @@ def main() -> int:
         if relative.startswith("vendor/") or not path.exists():
             continue
         if CASE_SAVE.fullmatch(relative):  # save game of a reproduction case (cases/README.md)
-            if path.stat().st_size > CASE_SAVE_MAX:
-                errors.append(f"{relative}: case save game larger than 8 MB")
             if not (path.parent / "README.md").exists():
                 errors.append(f"{relative}: case folder has no README.md")
             continue

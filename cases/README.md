@@ -31,4 +31,4 @@ cases/C<nnn>-<short-name>/
 ```
 
 Load a case save by copying it into `<game>\resources\gamedata\Saves\` (keep a copy of your own saves); the case
-README says under which name. `tools/check_repo.py` allows `.sav` files up to 8 MB in this folder only.
+README says under which name. `tools/check_repo.py` allows `.sav` files in case folders only.
