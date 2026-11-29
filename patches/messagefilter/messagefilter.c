@@ -52,7 +52,7 @@ static void add_rows(void)
         /* Native image-control interface: selectable toggle and adjacent label. */
         control(id)[0x58 / 4] = 1;
         control(id)[0x5c / 4] = 1;
-        control(id)[0x1d4 / 4] = 0x78;
+        control(id)[0x1d4 / 4] = 0; /* Black labels, matching the original filter rows. */
         control(id)[0x1dc / 4] = 30;
         control(id)[0x1e0 / 4] = 3;
         g_label(id, g_labels[i]);
