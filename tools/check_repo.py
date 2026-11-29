@@ -2,7 +2,7 @@
 
 - no game files or recordings: no tracked binaries (.dll/.exe/.e1rec/...), no file above 1 MB outside vendor/
 - no large byte arrays in sources (a hint for copied game data); see docs/legal.md
-- build tables: complete [build] section, 64 hex digit sha256, well-formed symbols
+- build tables: complete [build] section, 64 hex digit sha256 (and text_sha256 when given), well-formed symbols
 - patch manifests: id = folder, module = <id>.dll, api within the loader's version, known targets, every listed build
   exists, every declared symbol exists in every listed build of its target, requires/conflicts name known patches
 
@@ -72,6 +72,8 @@ def main() -> int:
             errors.append(f"builds/{path.name}: unknown target {build.get('target')!r}")
         if not re.fullmatch(r"[0-9a-f]{64}", build.get("sha256", "")):
             errors.append(f"builds/{path.name}: sha256 must be 64 lowercase hex digits")
+        if "text_sha256" in build and not re.fullmatch(r"[0-9a-f]{64}", build.get("text_sha256", "")):
+            errors.append(f"builds/{path.name}: text_sha256 must be 64 lowercase hex digits")
         symbols = set()
         for name, value in (table["symbols"].items() if table.has_section("symbols") else []):
             if not re.fullmatch(r"0x[0-9a-f]{8},0x[0-9a-f]{8}", value):

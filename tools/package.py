@@ -2,7 +2,8 @@
 
 Every archive is meant to be extracted into the game directory:
 
-    e1400patch.zip            e1400patch/  (loader, shim, tool, build tables, default configuration, licenses)
+    e1400patch.zip            e1400patch/  (loader, server shim, tool, build tables, default configuration, licenses) and
+                              dinput8.dll  (game shim, game directory root)
     <patch id>.zip            patches/<id>/ (manifest, module, data)
     <mod id>.zip              mods/<id>/
     gfxfix.zip            d3d8.dll + gfxfix.ini for the game directory root (monitor choice)
@@ -76,6 +77,8 @@ def main() -> int:
 
     def fill_loader(archive: zipfile.ZipFile) -> None:
         add_tree(archive, loader, "e1400patch")
+        if (stage / "dinput8.dll").exists():
+            archive.write(stage / "dinput8.dll", "dinput8.dll")
         archive.write(ROOT / "LICENSE", "e1400patch/LICENSE.txt")
         archive.write(ROOT / "vendor" / "minhook" / "LICENSE.txt", "e1400patch/THIRD-PARTY-MinHook.txt")
         archive.write(ROOT / "package" / "INSTALL.txt", "e1400patch/INSTALL.txt")

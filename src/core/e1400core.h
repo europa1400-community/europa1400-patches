@@ -62,6 +62,7 @@ void e1400_log_close(void);
 /* ---- hashing and PE images -------------------------------------------------------------------------------------------- */
 
 int e1400_sha256_file(const char *path, char hex[65]);
+int e1400_sha256_data(const void *data, size_t size, char hex[65]);
 uint32_t e1400_fnv1a(const void *data, size_t size);
 
 /* A PE file read from disk (unrelocated bytes, so signatures do not depend on the load address). */
@@ -71,6 +72,8 @@ typedef struct E1400Image {
     uint32_t image_base;
     uint32_t image_size;
     uint32_t text_rva, text_size; /* first executable section */
+    uint32_t text_raw_size;       /* its SizeOfRawData (the range of the code hash) */
+    int encrypted;                /* a SteamStub section (.bind) is present: the code is encrypted on disk */
     uint8_t *relocated;           /* bit per RVA: byte of a relocated absolute address */
 } E1400Image;
 
@@ -83,6 +86,12 @@ const uint8_t *e1400_image_at(const E1400Image *image, uint32_t rva, uint32_t si
 uint32_t e1400_image_signature(const E1400Image *image, uint32_t rva);
 /* Every RVA in the code section whose signature matches (count of matches, up to max written). */
 unsigned e1400_image_find_signature(const E1400Image *image, uint32_t signature, uint32_t *out, unsigned max);
+
+/* Code hash: SHA-256 of the first executable section, SizeOfRawData bytes from its virtual address. It is the same for a
+ * file on disk and for the module in memory as long as the code is not relocated (the game exe has a fixed base), so it
+ * identifies a build that is encrypted on disk (Steam's SteamStub) once the stub has decrypted it in memory. */
+int e1400_image_text_sha256(const E1400Image *image, char hex[65]);
+int e1400_module_text_sha256(HMODULE module, char hex[65]);
 
 /* IAT slot of an import of a loaded module ("#n" for an ordinal; also matches an import by name of that ordinal). */
 void **e1400_iat_slot(HMODULE module, const char *dll, const char *function);
@@ -101,6 +110,7 @@ typedef struct E1400Build {
     char target[16];
     char file[E1400_NAME];
     char sha256[65];
+    char text_sha256[65]; /* optional code hash (see e1400_image_text_sha256); "" when the table has none */
     char description[160];
     E1400Symbol *symbols;
     unsigned symbol_count;
@@ -115,6 +125,7 @@ int e1400_build_load(E1400Build *build, const char *file);
 int e1400_builds_load(E1400BuildSet *set, const char *dir);
 void e1400_builds_free(E1400BuildSet *set);
 const E1400Build *e1400_builds_find(const E1400BuildSet *set, const char *target, const char *sha256);
+const E1400Build *e1400_builds_find_text(const E1400BuildSet *set, const char *target, const char *text_sha256);
 const E1400Build *e1400_builds_by_id(const E1400BuildSet *set, const char *id);
 const E1400Symbol *e1400_build_symbol(const E1400Build *build, const char *name);
 const char *e1400_target_name(E1400Target target);

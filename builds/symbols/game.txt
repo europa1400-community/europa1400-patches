@@ -1,0 +1,10 @@
+# Functions of the game executable that patches may address by name. One name per line, as in guild-rebrew
+# (rebrew-functions.toml). Adding a name here and running tools/build_table.py refreshes every build table of the target.
+
+# actions (characters' scheduled tasks)
+he_FreeAction
+he_UpdateErnten
+
+# savegames
+ls_LoadSavegame
+ls_SaveGame

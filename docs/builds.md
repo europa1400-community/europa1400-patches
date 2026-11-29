@@ -8,6 +8,12 @@ maps the names of one exact build (identified by SHA-256) to addresses.
 | Build id | Target | File | Game | Source of the names |
 |---|---|---|---|---|
 | `server-de-2.06` | server | `Server\server.dll` | Die Gilde Gold 2.06, German (GOG and Steam are identical) | decompilation `symbols/SERVER` |
+| `game-de-2.06-d3d8` | game | GOG `GildeGold_TL.exe`, Steam `Europa1400Gold.exe` | Die Gilde Gold 2.06, German, Direct3D 8 | guild-rebrew `GOLDDE` |
+| `game-en-gog-d3d8` | game | GOG `Europa1400Gold_TL.exe` | Europa 1400 Gold, English (GOG), Direct3D 8 | guild-rebrew `GOLDTL` |
+
+Steam names the German executables like the English ones, swapped: Steam's `Europa1400Gold.exe` is the Direct3D 8 build
+(`GildeGold_TL.exe` at GOG). The Steam file is encrypted (SteamStub), so its file hash matches no table; the loader
+identifies it by the code hash once the game runs, and `e1400patch.exe status`/`check` report it as encrypted.
 
 The catalog of game editions (language, distribution, version, DRM) is maintained in europa1400-database; build ids here
 should be referenced there once it lists file hashes.
@@ -20,6 +26,7 @@ id=server-de-2.06
 target=server
 file=server.dll
 sha256=<64 hex digits of the whole file>
+text_sha256=<64 hex digits>   ; game tables: code hash, identifies the build in memory (see architecture.md)
 description=...
 [symbols]
 srv_RecvFromClient=0x00009ac0,0x1a2b3c4d   ; RVA, signature
@@ -28,15 +35,26 @@ srv_RecvFromClient=0x00009ac0,0x1a2b3c4d   ; RVA, signature
 The signature is the FNV-1a hash of 16 file bytes at the RVA, with bytes of relocated absolute addresses counted as zero.
 It identifies code without storing it.
 
-## Refreshing a table (needs the private decompilation)
+## Refreshing a table
 
-```powershell
-uv run tools/build_table.py --target server --id server-de-2.06 --program SERVER `
-    --file "%GAME_DIR%/Server/server.dll" --description "Die Gilde Gold 2.06 DE (GOG, Steam): server.dll"
-```
+Names and addresses come from a decompilation; only names listed in `builds/symbols/<target>.txt` are exported.
 
-Names come from `DECOMP_DIR/symbols/<PROGRAM>/functions.csv`; only names listed in `builds/symbols/<target>.txt` are
-exported.
+- **guild-rebrew** (public, [maci0/guild-rebrew](https://github.com/maci0/guild-rebrew)) covers the game executables:
+  English D3D8 (`GOLDTL`), English DirectDraw (`GOLD`) and German D3D8 (`GOLDDE`). It is the source for the game tables.
+
+  ```powershell
+  uv run tools/build_table.py --target game --id game-de-2.06-d3d8 --rebrew $env:REBREW_DIR --module GOLDDE `
+      --file GildeGold_TL.exe --description "Die Gilde Gold 2.06 DE, Direct3D 8 (GOG GildeGold_TL.exe, Steam Europa1400Gold.exe)"
+  ```
+
+  For an encrypted Steam file use a decrypted copy (e.g. made with Steamless) as `--file` and give the hash of the
+  distributed file with `--sha256` and its name with `--file-name`; the code hash is the same.
+- **The private decompilation** (`DECOMP_DIR/symbols/<PROGRAM>/functions.csv`) is the source for the server table:
+
+  ```powershell
+  uv run tools/build_table.py --target server --id server-de-2.06 --program SERVER `
+      --file "%GAME_DIR%/Server/server.dll" --description "Die Gilde Gold 2.06 DE (GOG, Steam): server.dll"
+  ```
 
 ## A new game version shows up
 

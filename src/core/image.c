@@ -6,29 +6,55 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct Sha256 {
+    BCRYPT_ALG_HANDLE algorithm;
+    BCRYPT_HASH_HANDLE hash;
+} Sha256;
+
+static int sha256_open(Sha256 *sha)
+{
+    memset(sha, 0, sizeof(*sha));
+    return BCryptOpenAlgorithmProvider(&sha->algorithm, BCRYPT_SHA256_ALGORITHM, NULL, 0) ||
+                   BCryptCreateHash(sha->algorithm, &sha->hash, NULL, 0, NULL, 0, 0)
+               ? -1
+               : 0;
+}
+
+static int sha256_close(Sha256 *sha, char hex[65], int ok)
+{
+    uint8_t digest[32];
+    if (ok && sha->hash && !BCryptFinishHash(sha->hash, digest, sizeof(digest), 0))
+        for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", digest[i]);
+    else
+        ok = 0;
+    if (sha->hash) BCryptDestroyHash(sha->hash);
+    if (sha->algorithm) BCryptCloseAlgorithmProvider(sha->algorithm, 0);
+    return ok ? 0 : -1;
+}
+
 int e1400_sha256_file(const char *path, char hex[65])
 {
-    BCRYPT_ALG_HANDLE algorithm = NULL;
-    BCRYPT_HASH_HANDLE hash = NULL;
-    uint8_t digest[32], buffer[65536];
+    Sha256 sha;
+    uint8_t buffer[65536];
     FILE *file = fopen(path, "rb");
     size_t n;
-    int result = -1;
+    int ok;
     hex[0] = 0;
     if (!file) return -1;
-    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, NULL, 0) ||
-        BCryptCreateHash(algorithm, &hash, NULL, 0, NULL, 0, 0))
-        goto done;
-    while ((n = fread(buffer, 1, sizeof(buffer), file)) > 0)
-        if (BCryptHashData(hash, buffer, (ULONG)n, 0)) goto done;
-    if (BCryptFinishHash(hash, digest, sizeof(digest), 0)) goto done;
-    for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", digest[i]);
-    result = 0;
-done:
-    if (hash) BCryptDestroyHash(hash);
-    if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
+    ok = !sha256_open(&sha);
+    while (ok && (n = fread(buffer, 1, sizeof(buffer), file)) > 0)
+        if (BCryptHashData(sha.hash, buffer, (ULONG)n, 0)) ok = 0;
     fclose(file);
-    return result;
+    return sha256_close(&sha, hex, ok);
+}
+
+int e1400_sha256_data(const void *data, size_t size, char hex[65])
+{
+    Sha256 sha;
+    int ok;
+    hex[0] = 0;
+    ok = !sha256_open(&sha) && !BCryptHashData(sha.hash, (PUCHAR)data, (ULONG)size, 0);
+    return sha256_close(&sha, hex, ok);
 }
 
 uint32_t e1400_fnv1a(const void *data, size_t size)
@@ -79,12 +105,14 @@ int e1400_image_load(const char *path, E1400Image *image)
     }
     image->image_base = nt->OptionalHeader.ImageBase;
     section = IMAGE_FIRST_SECTION(nt);
-    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; i++, section++)
-        if (section->Characteristics & IMAGE_SCN_MEM_EXECUTE) {
+    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; i++, section++) {
+        if (!memcmp(section->Name, ".bind", 6)) image->encrypted = 1;
+        if ((section->Characteristics & IMAGE_SCN_MEM_EXECUTE) && !image->text_rva) {
             image->text_rva = section->VirtualAddress;
             image->text_size = section->Misc.VirtualSize < section->SizeOfRawData ? section->Misc.VirtualSize : section->SizeOfRawData;
-            break;
+            image->text_raw_size = section->SizeOfRawData;
         }
+    }
     load_relocations(image, nt);
     return 0;
 }
@@ -157,4 +185,30 @@ unsigned e1400_image_find_signature(const E1400Image *image, uint32_t signature,
             found++;
         }
     return found;
+}
+
+int e1400_image_text_sha256(const E1400Image *image, char hex[65])
+{
+    const uint8_t *code = image->text_raw_size ? e1400_image_at(image, image->text_rva, image->text_raw_size) : NULL;
+    hex[0] = 0;
+    return code ? e1400_sha256_data(code, image->text_raw_size, hex) : -1;
+}
+
+int e1400_module_text_sha256(HMODULE module, char hex[65])
+{
+    const uint8_t *base = (const uint8_t *)module;
+    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)base;
+    const IMAGE_NT_HEADERS32 *nt;
+    const IMAGE_SECTION_HEADER *section;
+    hex[0] = 0;
+    if (!base || dos->e_magic != IMAGE_DOS_SIGNATURE) return -1;
+    nt = (const IMAGE_NT_HEADERS32 *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return -1;
+    section = IMAGE_FIRST_SECTION(nt);
+    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; i++, section++)
+        if (section->Characteristics & IMAGE_SCN_MEM_EXECUTE) {
+            if ((uint64_t)section->VirtualAddress + section->SizeOfRawData > nt->OptionalHeader.SizeOfImage) return -1;
+            return e1400_sha256_data(base + section->VirtualAddress, section->SizeOfRawData, hex);
+        }
+    return -1;
 }

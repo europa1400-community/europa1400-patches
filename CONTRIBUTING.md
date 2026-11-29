@@ -14,4 +14,5 @@ copied or translated from a decompilation, game files and session recordings are
 6. Raise `version=` in the manifest of a changed patch.
 
 Bug reports: game version (language, GOG/Steam/CD, patch level), `e1400patch.exe status` output, the loader log
-(`e1400patch/logs/e1400patch.log`) and what happened. Do not attach recordings or save games publicly.
+(`e1400patch/logs/e1400patch.log`) and what happened. Do not attach recordings or save games publicly; crash zips from
+the crashlog patch (`e1400patch/crashes/`) go to the maintainers on Discord.

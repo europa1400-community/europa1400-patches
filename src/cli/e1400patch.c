@@ -2,7 +2,7 @@
  *
  *   e1400patch install            hook the loader into game.ini (non-destructive, previous value saved)
  *   e1400patch uninstall          restore game.ini
- *   e1400patch status             loader state, original build, patches and mods with their compatibility
+ *   e1400patch status             loader state, original server and game builds, patches and mods with their compatibility
  *   e1400patch enable <id>        enable a patch or mod (e1400patch.ini [patches])
  *   e1400patch disable <id>
  *   e1400patch check <file> [<target>] [--write <build id>]
@@ -34,6 +34,27 @@ static const E1400Build *identify(const char *path, char sha256[65])
 {
     if (e1400_sha256_file(path, sha256)) return NULL;
     return e1400_builds_find(&g_builds, "server", sha256);
+}
+
+/* Game executables as GOG and Steam name them (Steam swaps the names of the German D3D8 and DirectDraw builds). */
+static const char *const GAME_EXES[] = {"GildeGold_TL.exe", "GildeGold.exe", "Europa1400Gold_TL.exe", "Europa1400Gold.exe"};
+
+/* Build of a game executable: by file hash, else by code hash. *encrypted is set for a SteamStub file, whose code can only be
+ * identified in memory once the game runs. */
+static const E1400Build *identify_game(const char *path, int *encrypted)
+{
+    char sha256[65], text_sha256[65];
+    const E1400Build *build;
+    E1400Image image;
+    *encrypted = 0;
+    if (e1400_sha256_file(path, sha256)) return NULL;
+    if ((build = e1400_builds_find(&g_builds, "game", sha256)) != NULL) return build;
+    if (e1400_image_load(path, &image)) return NULL;
+    *encrypted = image.encrypted;
+    if (!image.encrypted && !e1400_image_text_sha256(&image, text_sha256))
+        build = e1400_builds_find_text(&g_builds, "game", text_sha256);
+    e1400_image_free(&image);
+    return build;
 }
 
 static int is_shim_entry(const char *value)
@@ -125,6 +146,34 @@ static int command_status(void)
     printf("builds:    %u table(s) in %s\n", g_builds.count, g_paths.builds);
     list_kind("patches", g_paths.patches, E1400_TARGET_SERVER, build);
     list_kind("mods", g_paths.mods, E1400_TARGET_SERVER, build);
+    {
+        const E1400Build *game_build = NULL;
+        const char *game_exe = NULL;
+        char path[E1400_PATH];
+        e1400_path_join(path, sizeof(path), g_paths.game, "dinput8.dll");
+        printf("game shim: %s\n", e1400_path_exists(path) ? "dinput8.dll present (game patches run on this PC)"
+                                                          : "dinput8.dll missing (game patches do not run)");
+        for (unsigned i = 0; i < sizeof(GAME_EXES) / sizeof(GAME_EXES[0]); i++) {
+            const E1400Build *exe_build;
+            int encrypted;
+            e1400_path_join(path, sizeof(path), g_paths.game, GAME_EXES[i]);
+            if (!e1400_path_exists(path)) continue;
+            exe_build = identify_game(path, &encrypted);
+            printf("game exe:  %-22s %s\n", GAME_EXES[i],
+                   exe_build ? exe_build->id
+                   : encrypted ? "encrypted (Steam): identified when the game starts, see e1400patch.log"
+                               : "unknown build: game patches stay off");
+            if (exe_build && !game_build) {
+                game_build = exe_build;
+                game_exe = GAME_EXES[i];
+            }
+        }
+        if (game_build) {
+            char title[96];
+            snprintf(title, sizeof(title), "patches for %s", game_exe);
+            list_kind(title, g_paths.patches, E1400_TARGET_GAME, game_build);
+        }
+    }
     return 0;
 }
 
@@ -158,6 +207,19 @@ static int command_check(const char *file, const char *target_name, const char *
     }
     known = e1400_builds_find(&g_builds, e1400_target_name(target), sha256);
     printf("%s\nsha256 %s\n", file, sha256);
+    if (!known && image.encrypted) {
+        printf("encrypted on disk (SteamStub): the code is only readable in memory; the loader identifies the build by its "
+               "code hash when the game starts (see e1400patch.log)\n");
+        e1400_image_free(&image);
+        return 0;
+    }
+    if (!known) {
+        char text_sha256[65];
+        if (!e1400_image_text_sha256(&image, text_sha256)) {
+            printf("code hash %s\n", text_sha256);
+            known = e1400_builds_find_text(&g_builds, e1400_target_name(target), text_sha256);
+        }
+    }
     if (known) {
         printf("known build: %s (%s), %u symbols\n", known->id, known->description, known->symbol_count);
         list_kind("patches", g_paths.patches, target, known);
