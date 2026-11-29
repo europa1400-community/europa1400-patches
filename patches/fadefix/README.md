@@ -52,12 +52,11 @@ propagation without game files. Loader validation and rollback are covered by
 the existing memory-edit fault-injection suite. These tests do not prove the
 in-game lifetime of the newly patched fade.
 
-Validation of this implementation: repository checks and all five Python tooling
-tests passed; the x86 MinGW build of the patch and loader test targets passed all
-40 CTest cases on Windows. The required MSVC `scripts/build.ps1 -Test` check is
-still pending because Visual Studio Build Tools are not installed on the worker.
-The full MinGW build also encounters an existing gfxfix export linker failure;
-the patch and loader tests were built as explicit targets.
+Validation of this implementation: repository checks and the required MSVC x86
+`scripts/build.ps1 -Test` check passed, including the full build, all 40 CTest
+cases and all five Python tooling tests. Built with Visual Studio Build Tools
+2022 (MSVC 14.44), using the static CRT. The manager-format archives are generated
+from the MSVC staging tree with `tools/package.py`.
 
 Required in-game acceptance check (not yet performed for this module): start a
 fresh game through the launch bridge, repeatedly enter buildings whose interiors

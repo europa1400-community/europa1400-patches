@@ -92,6 +92,10 @@ set_target_properties(e1400patch_server_shim PROPERTIES OUTPUT_NAME server PREFI
 add_executable(e1400patch_cli src/cli/e1400patch.c)
 target_link_libraries(e1400patch_cli PRIVATE e1400patch_core)
 set_target_properties(e1400patch_cli PROPERTIES OUTPUT_NAME e1400patch PDB_NAME e1400patch_cli RUNTIME_OUTPUT_DIRECTORY "${E1400_STAGE_LOADER}")
+if(MSVC)
+    # The CLI and runtime share an output basename; their incremental link files must not collide.
+    target_link_options(e1400patch_cli PRIVATE "/ILK:${CMAKE_BINARY_DIR}/e1400patch_cli.ilk")
+endif()
 
 # Build tables and loader defaults into the stage
 file(GLOB E1400_BUILD_TABLES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/builds/*.ini")
