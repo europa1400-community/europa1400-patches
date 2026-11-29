@@ -27,7 +27,9 @@ that was played. Without that save and the crash address, nobody can reproduce t
 
   One report per session; the newest `keep` reports are kept.
 
-Players send the zip on the community Discord. It contains save games, so it does not belong in a public issue.
+Players attach the zip to an issue or send it on the community Discord. It contains save games; attached to an issue it
+is public, and submitters are responsible for what they submit (see [../../cases/README.md](../../cases/README.md)).
+Reproducible crashes become cases in `cases/`.
 
 ## Settings (`e1400patch.ini [crashlog]`)
 

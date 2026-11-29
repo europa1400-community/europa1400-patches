@@ -31,8 +31,9 @@ Other versions follow.
 Check with `e1400patch\e1400patch.exe status`. Remove with `e1400patch\e1400patch.exe uninstall`, then delete the folders
 `e1400patch\`, `patches\` and `dinput8.dll`. Problems: [Discord](https://discord.gg/jB9HYY8DpT) or
 [issues](https://github.com/europa1400-community/europa1400-patches/issues), with the log
-`e1400patch\logs\e1400patch.log`. **After a crash** send the newest file from `e1400patch\crashes\` on Discord (it
-contains save games, so not in a public issue).
+`e1400patch\logs\e1400patch.log`. **After a crash** attach the newest file from `e1400patch\crashes\` to an issue
+(it contains your save game, which then becomes public) or send it on Discord. Reproducible crashes are collected in
+[cases/](cases/README.md).
 
 ---
 

@@ -13,8 +13,8 @@ The europa1400-manager installs, updates and removes the loader and its patches 
 5. Game patches (crashlog, harvestfix) run on every PC that has dinput8.dll in the game directory; it comes with
    e1400patch.zip. Under Wine/Proton the game must prefer it over the built-in one: WINEDLLOVERRIDES="dinput8=n,b"
    (Steam: launch options  WINEDLLOVERRIDES="dinput8=n,b" %command%  ).
-6. After a crash, crashlog writes e1400patch\crashes\crash-<date>-<time>.zip. Send that file on the community
-   Discord; it contains your save game, so do not post it publicly.
+6. After a crash, crashlog writes e1400patch\crashes\crash-<date>-<time>.zip. Attach it to an issue on GitHub or
+   send it on the community Discord. It contains your save game; attached to an issue it is public.
 
 Check:       e1400patch.exe status        (installation, game build, patches and whether they fit this game version)
 Switch off:  e1400patch.exe disable <id>  (or delete <game>\patches\<id>\)

@@ -22,8 +22,10 @@ without a check as well, but no crash in them has been reported.
 
 ## Tests
 
-- Two reported saves (DE 2.06 Steam, D3D8) that crashed reproducibly after loading: with the patch the game logs the
-  ended action and keeps running; confirmed in play.
+- Cases [C001](../../cases/C001-harvest-crash-after-loading/README.md) and
+  [C002](../../cases/C002-harvest-crash-right-after-loading/README.md) (DE 2.06 Steam, D3D8): reported saves that crashed
+  in `he_UpdateErnten` with character index `0xffff`. With the patch, C001 logs the ended action 36 seconds after
+  loading and keeps running (log in the case folder); confirmed in play.
 - Builds: `game-de-2.06-d3d8` (tested), `game-en-gog-d3d8` (same function and layout in guild-rebrew; not played yet).
 
 Names and addresses come from guild-rebrew (`he_UpdateErnten`, `he_FreeAction`); the action layout is observed behaviour.

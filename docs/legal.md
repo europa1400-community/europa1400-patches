@@ -22,17 +22,21 @@ Knowledge flows from the private repository into patches here, **code does not**
   constants, calling conventions, message formats. Build tables contain names, RVAs and a hash of a few code bytes, never
   the bytes themselves.
 - Descriptions of what the original does (behaviour), e.g. in comments and documentation.
+- Save games and logs of bug reports in `cases/` (see [../cases/README.md](../cases/README.md)). They are the players'
+  data, not game files; **submitters are responsible for the data they submit** (own saves or the owner's consent,
+  personal data removed from logs).
 
 ## Not allowed here
 
 - Code transcribed or translated from the decompilation (C from the private repository, Ghidra output, disassembly).
   If a whole function has to be replaced, write it anew from the behaviour description and the interface knowledge.
-- Game files or parts of them: executables, DLLs, data, assets, byte arrays copied from game files, save games.
+- Game files or parts of them: executables, DLLs, data, assets, byte arrays copied from game files.
 - Session recordings (`*.e1rec`): they contain save games and IP addresses.
 - Copies of other projects without a compatible license and attribution.
 
-`tools/check_repo.py` (also run by the CI) rejects binaries, large files and large byte arrays. It cannot detect
-transcribed code: reviewers and authors are responsible for that.
+`tools/check_repo.py` (also run by the CI) rejects binaries, large files and large byte arrays; save games are accepted
+only in case folders. It cannot detect transcribed code or personal data: reviewers, authors and submitters are
+responsible for that.
 
 ## Distribution
 

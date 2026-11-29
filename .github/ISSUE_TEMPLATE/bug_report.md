@@ -20,7 +20,8 @@ paste here
 paste here
 ```
 
-**Crash?** Send the newest file from `e1400patch\crashes\` (crashlog patch) to the maintainers on the community
-Discord instead of attaching it here: it contains your save game.
+**Crash?** Attach the newest file from `e1400patch\crashes\` (crashlog patch). It contains your save game and an
+anonymised log; attached here it is public, and you are responsible for what you submit (see `cases/README.md`). If you
+would rather not publish the save game, send the zip on the community Discord instead.
 
-Please do not attach save games or session recordings publicly.
+No session recordings, please.

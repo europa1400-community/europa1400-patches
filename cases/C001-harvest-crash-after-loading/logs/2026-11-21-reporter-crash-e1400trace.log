@@ -1,0 +1,58 @@
+[       0] ==== session 2026-11-21 13:55:12, e1400trace Nov 21 2026 ====
+[       0] game.ini: historie=2 Bildmodus=DIRECTWINDO Server=Server\Server.DLL
+[       0] e1400trace loaded into <GAME>\Europa1400Gold.exe, exe timestamp 0x3f7a87ac
+[       0] build: DE 2.06 D3D8 (GOG GildeGold_TL.exe / Steam Europa1400Gold.exe)
+[       0] hook cut_ExecuteCutscene          004d2250: MH_OK
+[       0] hook cut_PlayHinrichtung          004ce510: MH_OK
+[       0] hook cut_PlayDeathCutscene        004cf580: MH_OK
+[       0] hook cut_FreeCutscene             004d3360: MH_OK
+[       0] hook cm_ExCutsceneReady           004bad70: MH_OK
+[       0] hook cut_RemoveCutsceneCommand    004bace0: MH_OK
+[       0] hook cut_CutsceneReady            004d2d30: MH_OK
+[       0] hook cut_UpdateCutscenes          004d2ea0: MH_OK
+[       0] hook hst STRAFE_HINRICHTUNG       0049eaa0: MH_OK
+[       0] hook hst KILL_PLAYER              0049ea40: MH_OK
+[       0] hook ChangeLife                   004eac20: MH_OK
+[       0] hook HeadSet                      004e9560: MH_OK
+[      31] hooks applied: MH_OK
+[   22703] LIFE idx=417 key=8424 delta=-76 -> 575.69
+[   23937] STALE BOOKING (periodic): idx=221 key=3577 kind=15 alive=0 booked to missing cutscene 156
+[   25640] LIFE idx=339 key=6002 delta=-20 -> 544.17
+[   29593] LIFE idx=440 key=10262 delta=-456 -> 367.34
+[   29593] LIFE idx=442 key=10630 delta=-511 -> 300.39
+[   32625] ==== EXCEPTION 0xc0000005 at EIP=0054c135 (first chance #1) ====
+[   32625]   read address 0295cb28
+[   32625]   EAX=0086ff79 EBX=082d2c13 ECX=00000000 EDX=000000b0 ESI=0073afec EDI=00220000 EBP=086854ed ESP=0019ed98
+[   32625]   local player idx=1
+[   32625]   stack[esp+0x0000] = 0073b03e
+[   32625]   stack[esp+0x0004] = 0073afec
+[   32625]   stack[esp+0x0014] = 0062bb84
+[   32625]   stack[esp+0x001c] = 007ac40c
+[   32625]   stack[esp+0x0028] = 00fe81c0
+[   32625]   stack[esp+0x0034] = 00fe81c0
+[   32625]   stack[esp+0x0044] = 00430c2f
+[   32625]   stack[esp+0x0050] = 00fe81c0
+[   32625]   stack[esp+0x0060] = 00430c61
+[   32625]   stack[esp+0x0064] = 00fe81c0
+[   32625]   stack[esp+0x0248] = 0073aef2
+[   32625]   stack[esp+0x024c] = 0073aea0
+[   32625]   stack[esp+0x0254] = 0053691a
+[   32625]   stack[esp+0x0258] = 0073afec
+[   32625]   stack[esp+0x025c] = 0052d3d0
+[   32625]   stack[esp+0x0260] = 0052d3ee
+[   32625]   stack[esp+0x0264] = 0073afec
+[   32625]   stack[esp+0x0268] = 0073afec
+[   32625]   stack[esp+0x026c] = 00fab23c
+[   32625]   stack[esp+0x0270] = 00963c37
+[   32625]   stack[esp+0x0278] = 004b6c70
+[   32625]   stack[esp+0x027c] = 00963c27
+[   32625]   stack[esp+0x0280] = 004b271b
+[   32625]   stack[esp+0x0284] = 00963c27
+[   32625]   stack[esp+0x0288] = 00fab23c
+[   32625]   stack[esp+0x0294] = 0051ebc0
+[   32625]   stack[esp+0x02c0] = 00430c2f
+[   32625]   stack[esp+0x02d4] = 00430d4e
+[   32625]   stack[esp+0x02ec] = 00431d59
+[   32625]   stack[esp+0x02f0] = 00fe81c0
+[   32625]   stack[esp+0x02fc] = 0044c5b0
+[   32625]   stack[esp+0x0304] = 0053ed0c
