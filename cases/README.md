@@ -7,7 +7,6 @@ is done when its case no longer crashes.
 | Case | Build | What happens | Fixed by |
 |---|---|---|---|
 | [C001](C001-harvest-crash-after-loading/README.md) | DE 2.06 Steam, D3D8 | crash 1 to 2 game hours after loading | [harvestfix](../patches/harvestfix/README.md) |
-| [C002](C002-harvest-crash-right-after-loading/README.md) | DE 2.06 Steam, D3D8 | crash almost immediately after loading | [harvestfix](../patches/harvestfix/README.md) (same cause; not yet run) |
 
 ## Submitting a case
 
