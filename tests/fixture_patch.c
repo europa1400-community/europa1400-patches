@@ -1,7 +1,7 @@
 /* Test patch: hooks target_add by symbol and the GetTickCount import of the test target. */
 #include <windows.h>
 
-#include "e1400patch/patch_api.h"
+#include "api_v1.h"
 
 static int(__cdecl *g_add)(int, int);
 static DWORD(WINAPI *g_ticks)(void);

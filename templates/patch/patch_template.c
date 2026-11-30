@@ -8,7 +8,7 @@
 
 E1400_PATCH_EXPORT int __cdecl e1400_patch_apply(const E1400PatchApi *api, E1400Target target)
 {
-    if (target != E1400_TARGET_SERVER) return 1;
+    if (target != E1400_TARGET_SERVER || api->api_version < 2 || api->struct_size < E1400_PATCH_API_V1_SIZE) return 1;
     api->log(api, "applying to build %s", api->target(target)->build_id);
     /* example: if (api->hook(api, target, "srv_SomeFunction", (void *)detour, (void **)&original)) return 2; */
     return 0;

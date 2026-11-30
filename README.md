@@ -33,7 +33,9 @@ Check with `e1400patch\e1400patch.exe status`. Remove with `e1400patch\e1400patc
 The patch loader (`e1400patch`) puts itself between the game and the game's own server component: the game's
 `game.ini` is pointed to the loader's `server.dll`, which loads the original and lets patches hook into it while the
 game runs. Patches declare which game builds they support; the loader refuses what does not fit your game. Every patch
-can be switched on and off. Mods and patches for the game executable will use the same mechanism later.
+can be switched on and off. Executable mods use the same loader through `e1400patch-launch.exe`, which the manager invokes from Play when installed.
+The launcher applies game hooks before gameplay without editing the executable on disk. Ordinary game shortcuts bypass
+executable mods; server patches still activate when hosting.
 
 ## For developers
 

@@ -17,6 +17,7 @@ import argparse
 import csv
 import hashlib
 import os
+import re
 import struct
 import sys
 from pathlib import Path
@@ -87,8 +88,34 @@ class PeFile:
         for virtual_address, raw_size, raw_pointer in self.sections:
             if virtual_address <= rva and rva - virtual_address + size <= raw_size:
                 offset = raw_pointer + rva - virtual_address
-                return self.data[offset : offset + size]
+                if offset + size <= len(self.data):
+                    return self.data[offset : offset + size]
         return None
+
+
+def requested_symbols(path: Path) -> list[tuple[str, str, int]]:
+    """Names, or alias=function+offset for explicitly reviewed patch sites."""
+    result = []
+    names = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        text = line.split("#", 1)[0].strip()
+        if not text:
+            continue
+        match = re.fullmatch(
+            r"([A-Za-z_][A-Za-z_0-9]*)(?:\s*=\s*([A-Za-z_][A-Za-z_0-9]*)\s*\+\s*(0x[0-9a-fA-F]+|[0-9]+))?", text
+        )
+        if not match:
+            raise ValueError(f"invalid symbol or patch site: {text}")
+        alias, function, offset = match.groups()
+        if len(alias) >= 64:
+            raise ValueError(f"symbol name exceeds the loader's limit: {alias}")
+        if offset and int(offset, 16 if offset.startswith("0x") else 10) > 0xFFFFFFFF:
+            raise ValueError(f"patch-site offset exceeds 32 bits: {alias}")
+        if alias in names:
+            raise ValueError(f"duplicate symbol: {alias}")
+        names.add(alias)
+        result.append((alias, function or alias, int(offset, 16 if offset.startswith("0x") else 10) if offset else 0))
+    return result
 
 
 def main() -> int:
@@ -99,7 +126,9 @@ def main() -> int:
     parser.add_argument("--file", required=True, help="the game file of this build")
     parser.add_argument("--program", required=True, help="program key in the decompilation repo, e.g. SERVER")
     parser.add_argument("--description", default="")
-    parser.add_argument("--decomp", default=env.get("DECOMP_DIR"), help="decompilation repository (default: DECOMP_DIR)")
+    parser.add_argument(
+        "--decomp", default=env.get("DECOMP_DIR"), help="decompilation repository (default: DECOMP_DIR)"
+    )
     parser.add_argument("--symbols", help="symbol list (default: builds/symbols/<target>.txt)")
     args = parser.parse_args()
 
@@ -108,11 +137,10 @@ def main() -> int:
     path = Path(os.path.expandvars(args.file.replace("%GAME_DIR%", env.get("GAME_DIR", ""))))
     data = path.read_bytes()
     image = PeFile(data)
-    wanted = [
-        line.split("#", 1)[0].strip()
-        for line in Path(args.symbols or ROOT / "builds" / "symbols" / f"{args.target}.txt").read_text().splitlines()
-    ]
-    wanted = [name for name in wanted if name]
+    try:
+        wanted = requested_symbols(Path(args.symbols or ROOT / "builds" / "symbols" / f"{args.target}.txt"))
+    except ValueError as error:
+        parser.error(str(error))
 
     functions: dict[str, int] = {}
     with open(Path(args.decomp) / "symbols" / args.program / "functions.csv", newline="", encoding="utf-8") as file:
@@ -130,11 +158,11 @@ def main() -> int:
         "[symbols]",
     ]
     missing = []
-    for name in wanted:
-        if name not in functions:
+    for name, function, offset in wanted:
+        if function not in functions:
             missing.append(name)
             continue
-        rva = functions[name] - image.image_base
+        rva = functions[function] - image.image_base + offset
         signature = image.signature(rva)
         if signature is None:
             missing.append(name)

@@ -29,6 +29,9 @@ jobs:
       - name: Repository rules
         run: uv run tools/check_repo.py
 
+      - name: SDK tooling tests
+        run: uv run python -m unittest discover -s tests -p test_build_tools.py
+
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x86

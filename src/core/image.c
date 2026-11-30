@@ -86,12 +86,17 @@ int e1400_image_load(const char *path, E1400Image *image)
             break;
         }
     load_relocations(image, nt);
+    if (!image->relocated || !image->relocation_starts) {
+        e1400_image_free(image);
+        return -1;
+    }
     return 0;
 }
 
 void e1400_image_free(E1400Image *image)
 {
     free(image->relocated);
+    free(image->relocation_starts);
     free(image->data);
     memset(image, 0, sizeof(*image));
 }
@@ -104,8 +109,10 @@ const uint8_t *e1400_image_at(const E1400Image *image, uint32_t rva, uint32_t si
     section = IMAGE_FIRST_SECTION(nt);
     for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; i++, section++) {
         uint32_t offset = rva - section->VirtualAddress;
-        if (rva >= section->VirtualAddress && offset + size <= section->SizeOfRawData &&
-            (size_t)section->PointerToRawData + offset + size <= image->size)
+        if (rva >= section->VirtualAddress && offset <= section->SizeOfRawData &&
+            size <= section->SizeOfRawData - offset && section->PointerToRawData <= image->size &&
+            offset <= image->size - section->PointerToRawData &&
+            size <= image->size - section->PointerToRawData - offset)
             return image->data + section->PointerToRawData + offset;
     }
     return NULL;
@@ -117,17 +124,19 @@ static void load_relocations(E1400Image *image, const IMAGE_NT_HEADERS32 *nt)
     const IMAGE_DATA_DIRECTORY *directory = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
     const uint8_t *block = directory->VirtualAddress ? e1400_image_at(image, directory->VirtualAddress, directory->Size) : NULL;
     const uint8_t *end = block ? block + directory->Size : NULL;
-    image->relocated = calloc((nt->OptionalHeader.SizeOfImage + 7) / 8, 1);
     image->image_size = nt->OptionalHeader.SizeOfImage;
-    if (!image->relocated || !block) return;
+    image->relocated = calloc(((size_t)image->image_size + 7) / 8, 1);
+    image->relocation_starts = calloc(((size_t)image->image_size + 7) / 8, 1);
+    if (!image->relocated || !image->relocation_starts || !block) return;
     while (block + sizeof(IMAGE_BASE_RELOCATION) <= end) {
         const IMAGE_BASE_RELOCATION *page = (const IMAGE_BASE_RELOCATION *)block;
         const uint16_t *entry = (const uint16_t *)(page + 1);
         if (page->SizeOfBlock < sizeof(*page)) break;
         for (unsigned i = 0; i < (page->SizeOfBlock - sizeof(*page)) / 2; i++) {
             uint32_t rva = page->VirtualAddress + (entry[i] & 0xfffu);
-            if (entry[i] >> 12 != IMAGE_REL_BASED_HIGHLOW) continue;
-            for (uint32_t b = rva; b < rva + 4 && b < image->image_size; b++) image->relocated[b >> 3] |= (uint8_t)(1u << (b & 7));
+            if (entry[i] >> 12 != IMAGE_REL_BASED_HIGHLOW || image->image_size < 4 || rva > image->image_size - 4) continue;
+            image->relocation_starts[rva >> 3] |= (uint8_t)(1u << (rva & 7));
+            for (uint32_t b = rva; b < rva + 4; b++) image->relocated[b >> 3] |= (uint8_t)(1u << (b & 7));
         }
         block += page->SizeOfBlock;
     }

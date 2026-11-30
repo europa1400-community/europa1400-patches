@@ -36,7 +36,17 @@ uv run tools/build_table.py --target server --id server-de-2.06 --program SERVER
 ```
 
 Names come from `DECOMP_DIR/symbols/<PROGRAM>/functions.csv`; only names listed in `builds/symbols/<target>.txt` are
-exported.
+exported. A symbol list may also define a named patch site as `site_name=function_name+0xoffset`. The generator emits
+that site's own RVA and 16-byte signature. Review the offset for every build; it is not automatically portable.
+
+For API v2 edits, obtain the expected hash without exporting original bytes:
+
+```powershell
+uv run tools/edit_hash.py --file <original-exe> --table builds/<build>.ini --symbol <site> --offset 1 --length 4
+```
+
+This checks the whole-file SHA-256 and the named site's signature, then prints the unmasked FNV-1a hash of the exact edit
+range. It refuses ranges outside the 16-byte symbol window and relocated bytes. See [api-v2.md](api-v2.md).
 
 ## A new game version shows up
 

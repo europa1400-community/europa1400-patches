@@ -204,7 +204,7 @@ static int WSAAPI netfix_closesocket(SOCKET socket)
 
 E1400_PATCH_EXPORT int __cdecl e1400_patch_apply(const E1400PatchApi *api, E1400Target target)
 {
-    if (target != E1400_TARGET_SERVER || api->struct_size < sizeof(E1400PatchApi)) return 1;
+    if (target != E1400_TARGET_SERVER || api->struct_size < E1400_PATCH_API_V1_SIZE) return 1;
     g_api = api;
     memset(g_connections, 0, sizeof(g_connections));
     memset(&g_stats, 0, sizeof(g_stats));

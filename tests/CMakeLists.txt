@@ -38,3 +38,51 @@ add_test(NAME netfix
         $<TARGET_FILE:fixture_reader>
         $<TARGET_FILE:patch_netfix>
         "${CMAKE_BINARY_DIR}/test-work")
+
+add_executable(fixture_game fixture_game.c)
+add_library(fixture_game_patch SHARED fixture_game_patch.c)
+target_include_directories(fixture_game_patch PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_library(fixture_bad_runtime SHARED fixture_bad_runtime.c)
+if(MSVC)
+    target_sources(fixture_bad_runtime PRIVATE "${PROJECT_SOURCE_DIR}/src/loader/loader.def")
+elseif(MINGW)
+    target_link_options(fixture_bad_runtime PRIVATE -Wl,--kill-at)
+endif()
+add_executable(test_launch test_launch.c)
+target_link_libraries(test_launch PRIVATE e1400patch_core)
+add_dependencies(test_launch e1400patch_launch e1400patch_loader fixture_game fixture_game_patch fixture_bad_runtime)
+add_test(NAME launch COMMAND test_launch
+    $<TARGET_FILE:e1400patch_launch> $<TARGET_FILE:e1400patch_loader>
+    $<TARGET_FILE:fixture_game> $<TARGET_FILE:fixture_game_patch>
+    $<TARGET_FILE:fixture_bad_runtime> "${CMAKE_BINARY_DIR}/test-work")
+set_tests_properties(launch PROPERTIES TIMEOUT 360)
+
+# Fault controls exist only in this test runtime, never in the shipped loader.
+add_library(fixture_test_loader SHARED ../src/loader/loader.c ../src/loader/memory.c)
+target_compile_definitions(fixture_test_loader PRIVATE E1400PATCH_TESTING)
+target_include_directories(fixture_test_loader PRIVATE "${PROJECT_SOURCE_DIR}/vendor/minhook/src")
+target_link_libraries(fixture_test_loader PRIVATE e1400patch_core minhook)
+add_library(fixture_edit_patch SHARED fixture_edit_patch.c)
+target_include_directories(fixture_edit_patch PRIVATE "${PROJECT_SOURCE_DIR}/include")
+set_target_properties(fixture_edit_patch PROPERTIES PREFIX "")
+add_executable(test_edits test_edits.c)
+target_link_libraries(test_edits PRIVATE e1400patch_core)
+add_dependencies(test_edits fixture_test_loader fixture_edit_patch fixture_target)
+foreach(scenario success bad_hash fail_apply overlap bad_size bad_flags wrong_target null_data bad_data undeclared
+    empty too_long overflow hotpatch hook_then_edit edit_then_hook relocation iat future_size external_change
+    protect_fail write_fail flush_fail restore_fail hook_fail fatal_rollback tampered_symbol tampered_relocation cross_page conflict dependency failed_dependency cycle failed_dependency_load)
+    add_test(NAME edits_${scenario} COMMAND test_edits
+        $<TARGET_FILE:fixture_test_loader> $<TARGET_FILE:fixture_target> $<TARGET_FILE:fixture_edit_patch>
+        "${CMAKE_BINARY_DIR}/test-work" "${scenario}")
+endforeach()
+
+# Compile the SDK example against the shipped header (not packaged as a game mod).
+add_library(fixture_sdk_example MODULE ../examples/memory-edit/memory_edit.c)
+target_include_directories(fixture_sdk_example PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_compile_definitions(fixture_sdk_example PRIVATE EDIT_EXPECTED_HASH=0)
+add_dependencies(test_edits fixture_sdk_example)
+
+# Verify the shipped runtime itself and that it exports no test fault controls.
+add_test(NAME edits_production COMMAND test_edits
+    $<TARGET_FILE:e1400patch_loader> $<TARGET_FILE:fixture_target> $<TARGET_FILE:fixture_edit_patch>
+    "${CMAKE_BINARY_DIR}/test-work" production)
