@@ -1,10 +1,11 @@
 /* e1400patch.dll - the loader runtime shared by all shims.
  *
- * A shim (server.dll now, a game shim later) calls e1400_attach() once its target module is loaded. On the first attach the
- * loader reads its configuration, the build tables and the manifests of patches/ and mods/, and loads the enabled patch
- * modules. Each attach identifies the target build (SHA-256 of the file) and applies every compatible patch for that
- * target. Hooks are created through MinHook (functions) or by writing IAT slots (imports); they are owned per patch and
- * target: a failing patch loses all its hooks, and e1400_detach() removes the hooks of a target before it is unloaded. */
+ * A shim (server.dll, or dinput8.dll for the game) calls e1400_attach() once its target module is loaded. On the first attach
+ * the loader reads its configuration, the build tables and the manifests of patches/ and mods/, and loads the enabled patch
+ * modules. Each attach identifies the target build (SHA-256 of the file, else the code hash of the module in memory, see
+ * docs/builds.md) and applies every compatible patch for that target. Hooks are created through MinHook (functions) or by
+ * writing IAT slots (imports); they are owned per patch and target: a failing patch loses all its hooks, and e1400_detach()
+ * removes the hooks of a target before it is unloaded. */
 #include "e1400core.h"
 
 #include <stdio.h>
@@ -355,9 +356,19 @@ __declspec(dllexport) int __cdecl e1400_attach(E1400Target target, HMODULE modul
     snprintf(slot->path, sizeof(slot->path), "%s", path);
     if (e1400_sha256_file(path, sha256)) sha256[0] = 0;
     slot->build = e1400_builds_find(&g_builds, e1400_target_name(target), sha256);
+    e1400_log("attach %s: %s, sha256 %s", e1400_target_name(target), path, sha256[0] ? sha256 : "?");
+    if (!slot->build) {
+        /* the file differs (Steam encrypts the exe on disk, other copies may be modified elsewhere): the code in memory
+           still identifies the build */
+        char text_sha256[65];
+        if (!e1400_module_text_sha256(module, text_sha256)) {
+            slot->build = e1400_builds_find_text(&g_builds, e1400_target_name(target), text_sha256);
+            e1400_log("attach %s: code hash %s%s", e1400_target_name(target), text_sha256,
+                      slot->build ? " (identified in memory)" : "");
+        }
+    }
     slot->info = (E1400TargetInfo){e1400_target_name(target), module, slot->path, slot->build ? slot->build->id : NULL};
-    e1400_log("attach %s: %s, sha256 %s, build %s", e1400_target_name(target), path, sha256[0] ? sha256 : "?",
-              slot->build ? slot->build->id : "unknown");
+    e1400_log("attach %s: build %s", e1400_target_name(target), slot->build ? slot->build->id : "unknown");
     for (unsigned i = 0; i < g_patch_count; i++) {
         Patch *patch = &g_patches[i];
         char why[256];

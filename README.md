@@ -5,9 +5,12 @@ Fixes for **Europa 1400: The Guild Gold** (*Die Gilde Gold*) that change no game
 | Patch | For whom | What it fixes |
 |---|---|---|
 | [Netfix](patches/netfix/README.md) | the player who **hosts** a multiplayer game | lost connections and "out of sync" over VPNs (Radmin, Hamachi, ZeroTier) and the Internet |
+| [Crashlog](patches/crashlog/README.md) | everyone | nothing by itself: after a crash it writes one zip file (log and save game) to send with the crash report |
+| [Harvestfix](patches/harvestfix/README.md) | everyone | the game crashes minutes to hours after loading a save in which a harvest task lost its character |
 | [Gfxfix](package/GFXFIX.txt) | everyone with several monitors | the game always starts on the wrong (last) monitor and cut-off interface graphics; choose the monitor in `gfxfix.ini` (a `d3d8.dll` in the game folder, not a loader patch) |
 
-Works with Gold 2.06, German (GOG, Steam). Other versions follow.
+Works with Gold 2.06, German (GOG, Steam); crashlog and harvestfix also with the English GOG version (Direct3D 8).
+Other versions follow.
 
 ## Install
 
@@ -17,23 +20,30 @@ Works with Gold 2.06, German (GOG, Steam). Other versions follow.
 **By hand:**
 
 1. Download [`e1400patch.zip`](https://github.com/europa1400-community/europa1400-patches/releases/latest/download/e1400patch.zip)
-   and [`netfix.zip`](https://github.com/europa1400-community/europa1400-patches/releases/latest/download/netfix.zip).
-2. Extract both into the game folder (the one with `game.ini`).
-3. Run `e1400patch\e1400patch.exe install` from a command prompt in the game folder.
+   and the patches you want, e.g. [`netfix.zip`](https://github.com/europa1400-community/europa1400-patches/releases/latest/download/netfix.zip),
+   [`crashlog.zip`](https://github.com/europa1400-community/europa1400-patches/releases/latest/download/crashlog.zip),
+   [`harvestfix.zip`](https://github.com/europa1400-community/europa1400-patches/releases/latest/download/harvestfix.zip).
+2. Extract them into the game folder (the one with `game.ini`). `e1400patch.zip` brings `dinput8.dll`, which loads the
+   game patches; under Wine/Proton add `WINEDLLOVERRIDES="dinput8=n,b"` (Steam: launch options
+   `WINEDLLOVERRIDES="dinput8=n,b" %command%`).
+3. Run `e1400patch\e1400patch.exe install` from a command prompt in the game folder (needed for netfix).
 
 Check with `e1400patch\e1400patch.exe status`. Remove with `e1400patch\e1400patch.exe uninstall`, then delete the folders
-`e1400patch\` and `patches\`. Problems: [Discord](https://discord.gg/jB9HYY8DpT) or
+`e1400patch\`, `patches\` and `dinput8.dll`. Problems: [Discord](https://discord.gg/jB9HYY8DpT) or
 [issues](https://github.com/europa1400-community/europa1400-patches/issues), with the log
-`e1400patch\logs\e1400patch.log`.
+`e1400patch\logs\e1400patch.log`. **After a crash** attach the newest file from `e1400patch\crashes\` to an issue
+(it contains your save game, which then becomes public) or send it on Discord. Reproducible crashes are collected in
+[cases/](cases/README.md).
 
 ---
 
 ## How it works
 
-The patch loader (`e1400patch`) puts itself between the game and the game's own server component: the game's
-`game.ini` is pointed to the loader's `server.dll`, which loads the original and lets patches hook into it while the
-game runs. Patches declare which game builds they support; the loader refuses what does not fit your game. Every patch
-can be switched on and off. Mods and patches for the game executable will use the same mechanism later.
+The patch loader (`e1400patch`) puts itself between the game and the game's own components: the game's `game.ini` is
+pointed to the loader's `server.dll`, which loads the original server and lets patches hook into it; `dinput8.dll` in the
+game folder does the same for the game executable on every PC. Patches declare which game builds they support; the
+loader refuses what does not fit your game. Every patch can be switched on and off. Mods will use the same mechanism
+later.
 
 ## For developers
 

@@ -73,6 +73,12 @@ add_library(e1400patch_server_shim SHARED src/shims/server/server_shim.c src/shi
 target_link_libraries(e1400patch_server_shim PRIVATE e1400patch_core)
 set_target_properties(e1400patch_server_shim PROPERTIES OUTPUT_NAME server PREFIX "" RUNTIME_OUTPUT_DIRECTORY "${E1400_STAGE_LOADER}")
 
+# Game shim: dinput8.dll for the game directory (loads the loader into the game executable on every PC)
+add_library(e1400patch_game_shim SHARED src/shims/game/game_shim.c src/shims/game/dinput8.def)
+target_link_libraries(e1400patch_game_shim PRIVATE e1400patch_core minhook)
+set_target_properties(e1400patch_game_shim PROPERTIES OUTPUT_NAME dinput8 PREFIX "" RUNTIME_OUTPUT_DIRECTORY "${E1400_STAGE}"
+                                                      PDB_NAME e1400patch_game_shim)
+
 # Command line tool: e1400patch.exe
 add_executable(e1400patch_cli src/cli/e1400patch.c)
 target_link_libraries(e1400patch_cli PRIVATE e1400patch_core)

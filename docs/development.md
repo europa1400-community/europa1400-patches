@@ -29,6 +29,22 @@ Check repository, Install into game, Run game, Replay session, Show loader log, 
 
 clones it next to this repository and sets `DECOMP_DIR`. Building never needs it; replays and build tables do.
 
+## Building on Linux
+
+The MSVC toolchain also runs under Wine via [msvc-wine](https://github.com/mstorsjo/msvc-wine) (it downloads the Build
+Tools under Microsoft's license). The `msvc-x86` presets only apply on Windows; configure by hand instead:
+
+```sh
+export PATH=<msvc>/bin/x86:$PATH WINEPREFIX=<a prefix of its own>
+cmake -S . -B build-linux -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=cl \
+    -DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_CROSSCOMPILING_EMULATOR=wine
+cmake --build build-linux && (cd build-linux && ctest --output-on-failure)
+```
+
+- `Embedded` (`/Z7`) avoids `mspdbsrv.exe`, which needs winbind and otherwise keeps the build hanging.
+- `mt.exe` reports "manifest updated" with an exit code Wine truncates to 1; point `CMAKE_MT` to a wrapper that drops
+  `/notify_update`, or the compiler check fails.
+
 ## Repository layout
 
 ```
@@ -36,6 +52,7 @@ include/e1400patch/   public patch API
 src/core/             shared core (static library)
 src/loader/           e1400patch.dll
 src/shims/server/     server.dll shim
+src/shims/game/       dinput8.dll shim (game executable)
 src/cli/              e1400patch.exe
 patches/<id>/         patches (manifest, sources, CMakeLists.txt)
 builds/               build tables and the symbol lists they are generated from

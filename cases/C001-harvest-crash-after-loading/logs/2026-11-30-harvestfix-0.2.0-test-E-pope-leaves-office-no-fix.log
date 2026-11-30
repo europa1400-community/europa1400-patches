@@ -1,0 +1,35 @@
+2026-11-30 16:03:16.889 [  308] e1400patch 0.3.0-4-ge3927e3 (patch API 1), game <GAME>
+2026-11-30 16:03:16.892 [  308] 3 build table(s) in <GAME>\e1400patch\builds
+2026-11-30 16:03:16.902 [  308] patch crashlog 0.1.0 loaded (<GAME>\patches\crashlog)
+2026-11-30 16:03:16.902 [  308] patch harvestfix 0.2.0 loaded (<GAME>\patches\harvestfix)
+2026-11-30 16:03:16.902 [  308] patch netfix 0.1.0 loaded (<GAME>\patches\netfix)
+2026-11-30 16:03:16.904 [  308] attach game: <GAME>\Europa1400Gold.exe, sha256 4e5545c7e24460ad75f8f0c135d5121dd85dd7ec511f212838840090e06efc69
+2026-11-30 16:03:16.905 [  308] attach game: code hash 52877ae2f48f41702e3e3e544f44da82a8a887d9acebd4448d67cdaced1bf2c8 (identified in memory)
+2026-11-30 16:03:16.905 [  308] attach game: build game-de-2.06-d3d8
+2026-11-30 16:03:16.906 [  308] crashlog: crash reports on (e1400patch\crashes, newest 5 kept, save games included)
+2026-11-30 16:03:16.911 [  308] crashlog: applied to game
+2026-11-30 16:03:16.917 [  308] harvestfix: applied to game
+2026-11-30 16:03:16.917 [  308] game: 2 patch(es) applied
+2026-11-30 16:03:39.178 [  308] crashlog: savegame loaded: Gamedata\Saves\QUICKSAVE.SAV, 1395749 bytes, sha256 688cdd45d4e454ae48bfb6ff8eaab527ce40733074156901293ffc96283cced3
+2026-11-30 16:04:15.759 [  308] harvestfix: action 0073AFEC (kind 0x28) has no issuer: cancelled (1 so far)
+2026-11-30 16:06:40.695 [  308] crashlog: savegame written: Gamedata\Saves\Autosave.SAV, 1483208 bytes, sha256 cdf63e93fda112ca1b087a2fe3e58c475b238c4cb999d4b29e42f3127f169b01
+2026-11-30 16:07:18.597 [  308] harvestfix: action 0072C3E4 (kind 0x04) has no issuer: cancelled (2 so far)
+2026-11-30 16:07:19.604 [  308] harvestfix: action 0072C3E4 (kind 0x04) has no issuer: cancelled (3 so far)
+2026-11-30 16:07:20.681 [  308] harvestfix: action 0072C3E4 (kind 0x04) has no issuer: cancelled (4 so far)
+2026-11-30 16:07:21.576 [  308] harvestfix: action 0072A378 (kind 0x04) has no issuer: cancelled (5 so far)
+2026-11-30 16:07:22.587 [  308] harvestfix: action 0073197C (kind 0x04) has no issuer: cancelled (6 so far)
+2026-11-30 16:07:23.590 [  308] harvestfix: action 00727C90 (kind 0x04) has no issuer: cancelled (7 so far)
+2026-11-30 16:07:24.604 [  308] harvestfix: action 00727C90 (kind 0x04) has no issuer: cancelled (8 so far)
+2026-11-30 16:07:25.611 [  308] harvestfix: action 0072A9F4 (kind 0x04) has no issuer: cancelled (9 so far)
+2026-11-30 16:07:26.618 [  308] harvestfix: action 007300D8 (kind 0x04) has no issuer: cancelled (10 so far)
+2026-11-30 16:07:27.639 [  308] harvestfix: action 00735BA0 (kind 0x04) has no issuer: cancelled (11 so far)
+2026-11-30 16:07:28.604 [  308] harvestfix: action 0072DDD4 (kind 0x04) has no issuer: cancelled (12 so far)
+2026-11-30 16:07:29.542 [  308] harvestfix: action 0072DDD4 (kind 0x04) has no issuer: cancelled (13 so far)
+2026-11-30 16:07:30.549 [  308] harvestfix: action 0072DDD4 (kind 0x04) has no issuer: cancelled (14 so far)
+2026-11-30 16:07:31.563 [  308] harvestfix: action 0072DDD4 (kind 0x04) has no issuer: cancelled (15 so far)
+2026-11-30 16:07:32.570 [  308] harvestfix: action 0072DDD4 (kind 0x04) has no issuer: cancelled (16 so far)
+2026-11-30 16:07:33.576 [  308] harvestfix: action 0072A8A8 (kind 0x04) has no issuer: cancelled (17 so far)
+2026-11-30 16:07:34.584 [  308] harvestfix: action 0074081C (kind 0x04) has no issuer: cancelled (18 so far)
+2026-11-30 16:07:35.498 [  308] harvestfix: action 0074081C (kind 0x04) has no issuer: cancelled (19 so far)
+2026-11-30 16:07:36.504 [  308] harvestfix: action 0073BCE4 (kind 0x04) has no issuer: cancelled (20 so far)
+2026-11-30 16:07:36.950 [  308] crashlog: savegame written: Gamedata\Saves\Quicksave.SAV, 1532684 bytes, sha256 a9f3b348f37007e7304632b680f585a5ef8e4e2509fd5b6e777e1804b0500427

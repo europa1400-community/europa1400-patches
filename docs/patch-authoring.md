@@ -80,7 +80,8 @@ Rules:
   common patch both require.
 - Declare every symbol in `[symbols]` and add it to `builds/symbols/<target>.txt` (then refresh the build tables, see
   [builds.md](builds.md)).
-- Server patches run on the host only. A fix that also needs the clients needs a `game` part (later).
+- Server patches run on the host only. A fix that also needs the clients needs a `game` part: game patches run on
+  every PC that has the game shim (`dinput8.dll`).
 
 ## Test
 

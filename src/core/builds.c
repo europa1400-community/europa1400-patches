@@ -4,7 +4,8 @@
  *   id=server-de-2.06
  *   target=server
  *   file=server.dll
- *   sha256=<64 hex digits>
+ *   sha256=<64 hex digits>           ; SHA-256 of the whole file
+ *   text_sha256=<64 hex digits>      ; optional: code hash (e1400_image_text_sha256), identifies the build in memory
  *   description=...
  *   [symbols]
  *   <name>=<rva>,<signature>      ; signature = FNV-1a of the first 16 file bytes at rva (detects moved code in other builds)
@@ -41,9 +42,12 @@ int e1400_build_load(E1400Build *build, const char *file)
     e1400_ini_get(file, "build", "target", "", build->target, sizeof(build->target));
     e1400_ini_get(file, "build", "file", "", build->file, sizeof(build->file));
     e1400_ini_get(file, "build", "sha256", "", build->sha256, sizeof(build->sha256));
+    e1400_ini_get(file, "build", "text_sha256", "", build->text_sha256, sizeof(build->text_sha256));
     e1400_ini_get(file, "build", "description", "", build->description, sizeof(build->description));
     if (!build->id[0] || !build->target[0] || strlen(build->sha256) != 64) return -1;
+    if (build->text_sha256[0] && strlen(build->text_sha256) != 64) return -1;
     _strlwr(build->sha256);
+    _strlwr(build->text_sha256);
     for (;;) {
         if (!(section = malloc(size))) return -1;
         used = GetPrivateProfileSectionA("symbols", section, size, file);
@@ -100,6 +104,15 @@ const E1400Build *e1400_builds_find(const E1400BuildSet *set, const char *target
 {
     for (unsigned i = 0; i < set->count; i++)
         if (!_stricmp(set->builds[i].target, target) && !_stricmp(set->builds[i].sha256, sha256)) return &set->builds[i];
+    return NULL;
+}
+
+const E1400Build *e1400_builds_find_text(const E1400BuildSet *set, const char *target, const char *text_sha256)
+{
+    if (!text_sha256 || !text_sha256[0]) return NULL;
+    for (unsigned i = 0; i < set->count; i++)
+        if (!_stricmp(set->builds[i].target, target) && !_stricmp(set->builds[i].text_sha256, text_sha256))
+            return &set->builds[i];
     return NULL;
 }
 

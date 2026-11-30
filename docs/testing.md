@@ -30,6 +30,12 @@ the original differs from its own recording (it sends uninitialized stack bytes 
 Patches that change behaviour on purpose (fixes) cannot be byte-identical to old recordings; they need fault injection
 in the replayer or new recordings with the fix active, documented with the patch.
 
+## Reproduction cases
+
+`cases/` holds reported bugs with their save games and logs ([../cases/README.md](../cases/README.md)). A game patch
+that fixes a crash names its case; the case README says how to load the save and what the log shows with and without
+the patch.
+
 ## In the game
 
 `./scripts/install-dev.ps1` installs the build into `GAME_DIR` (non-destructive) and shows the status; the VS Code task

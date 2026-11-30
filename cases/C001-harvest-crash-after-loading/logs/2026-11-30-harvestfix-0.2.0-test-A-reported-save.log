@@ -1,0 +1,14 @@
+2026-11-30 11:25:48.068 [  312] e1400patch 0.3.0-4-ge3927e3 (patch API 1), game <GAME>
+2026-11-30 11:25:48.071 [  312] 3 build table(s) in <GAME>\e1400patch\builds
+2026-11-30 11:25:48.132 [  312] patch crashlog 0.1.0 loaded (<GAME>\patches\crashlog)
+2026-11-30 11:25:48.132 [  312] patch harvestfix 0.2.0 loaded (<GAME>\patches\harvestfix)
+2026-11-30 11:25:48.132 [  312] patch netfix 0.1.0 loaded (<GAME>\patches\netfix)
+2026-11-30 11:25:48.149 [  312] attach game: <GAME>\Europa1400Gold.exe, sha256 4e5545c7e24460ad75f8f0c135d5121dd85dd7ec511f212838840090e06efc69
+2026-11-30 11:25:48.151 [  312] attach game: code hash 52877ae2f48f41702e3e3e544f44da82a8a887d9acebd4448d67cdaced1bf2c8 (identified in memory)
+2026-11-30 11:25:48.151 [  312] attach game: build game-de-2.06-d3d8
+2026-11-30 11:25:48.152 [  312] crashlog: crash reports on (e1400patch\crashes, newest 5 kept, save games included)
+2026-11-30 11:25:48.158 [  312] crashlog: applied to game
+2026-11-30 11:25:48.164 [  312] harvestfix: applied to game
+2026-11-30 11:25:48.164 [  312] game: 2 patch(es) applied
+2026-11-30 11:26:26.653 [  312] crashlog: savegame loaded: Gamedata\Saves\QUICKSAVE.SAV, 1416746 bytes, sha256 adb9b0df9b33a8d71a275c5577199ae8cf9426081cb43c9fd40bdd77fe820cb7
+2026-11-30 11:26:38.191 [  312] harvestfix: action 0073AFEC (kind 0x28) has no issuer: cancelled (1 so far)

@@ -1,8 +1,9 @@
 """Repository rules that a machine can check (CI and before every commit).
 
-- no game files or recordings: no tracked binaries (.dll/.exe/.e1rec/...), no file above 1 MB outside vendor/
+- no game files or recordings: no tracked binaries (.dll/.exe/.e1rec/...), no file above 1 MB outside vendor/; save
+  games (.sav) only in cases/<case>/
 - no large byte arrays in sources (a hint for copied game data); see docs/legal.md
-- build tables: complete [build] section, 64 hex digit sha256, well-formed symbols
+- build tables: complete [build] section, 64 hex digit sha256 (and text_sha256 when given), well-formed symbols
 - patch manifests: id = folder, module = <id>.dll, api within the loader's version, known targets, every listed build
   exists, every declared symbol exists in every listed build of its target, requires/conflicts name known patches
 
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BINARY_SUFFIXES = {".dll", ".exe", ".asi", ".e1rec", ".bin", ".dat", ".sav", ".pdb", ".lib", ".obj", ".zip", ".7z", ".rar"}
 TARGETS = {"server", "game"}
 BYTE_ARRAY = re.compile(r"(0x[0-9a-fA-F]{2}\s*,\s*){256,}")
+CASE_SAVE = re.compile(r"cases/C\d{3}-[a-z0-9-]+/[^/]+\.sav", re.IGNORECASE)
 
 
 def ini(path: Path) -> configparser.ConfigParser:
@@ -50,6 +52,10 @@ def main() -> int:
         relative = path.relative_to(ROOT).as_posix()
         if relative.startswith("vendor/") or not path.exists():
             continue
+        if CASE_SAVE.fullmatch(relative):  # save game of a reproduction case (cases/README.md)
+            if not (path.parent / "README.md").exists():
+                errors.append(f"{relative}: case folder has no README.md")
+            continue
         if path.suffix.lower() in BINARY_SUFFIXES:
             errors.append(f"{relative}: binary/game file type must not be committed")
         if path.stat().st_size > 1_000_000:
@@ -72,6 +78,8 @@ def main() -> int:
             errors.append(f"builds/{path.name}: unknown target {build.get('target')!r}")
         if not re.fullmatch(r"[0-9a-f]{64}", build.get("sha256", "")):
             errors.append(f"builds/{path.name}: sha256 must be 64 lowercase hex digits")
+        if "text_sha256" in build and not re.fullmatch(r"[0-9a-f]{64}", build.get("text_sha256", "")):
+            errors.append(f"builds/{path.name}: text_sha256 must be 64 lowercase hex digits")
         symbols = set()
         for name, value in (table["symbols"].items() if table.has_section("symbols") else []):
             if not re.fullmatch(r"0x[0-9a-f]{8},0x[0-9a-f]{8}", value):
