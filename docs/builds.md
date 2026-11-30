@@ -35,6 +35,10 @@ srv_RecvFromClient=0x00009ac0,0x1a2b3c4d   ; RVA, signature
 The signature is the FNV-1a hash of 16 file bytes at the RVA, with bytes of relocated absolute addresses counted as zero.
 It identifies code without storing it.
 
+**Data symbols** (globals such as `gm_CityEntity`) use the same format with signature `0x00000000`: data has no code
+to sign, and its contents change at run time. `api->symbol` returns their address like any other symbol;
+`e1400patch check` cannot find them in unknown builds by signature, so a new build needs them from its decompilation.
+
 ## Refreshing a table
 
 Names and addresses come from a decompilation; only names listed in `builds/symbols/<target>.txt` are exported.
@@ -49,6 +53,12 @@ Names and addresses come from a decompilation; only names listed in `builds/symb
 
   For an encrypted Steam file use a decrypted copy (e.g. made with Steamless) as `--file` and give the hash of the
   distributed file with `--sha256` and its name with `--file-name`; the code hash is the same.
+- **German data symbols.** guild-rebrew has no data rows for the German builds yet. `--data-twins GOLDTL <English
+  exe> <guild-rebrew>/docs/de/map-en-de.csv` derives them from the English rows: every pair of twin functions (same
+  function in both builds) whose English copy uses the global votes for the operand at the same offset of the German
+  copy, behind the same opcode bytes. Only a unanimous vote of at least 10 references from at least 5 functions is
+  accepted; the table records the vote as a comment (`gm_CityEntity`: 105 of 105 votes from 58 functions,
+  `gm_EntitySlotTable`: 660 of 660 from 319).
 - **The private decompilation** (`DECOMP_DIR/symbols/<PROGRAM>/functions.csv`) is the source for the server table:
 
   ```powershell

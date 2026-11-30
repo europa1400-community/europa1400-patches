@@ -15,6 +15,13 @@ addresses come from one of two decompilations:
     uv run tools/build_table.py --target game --id game-de-2.06-d3d8 --rebrew ../guild-rebrew --module GOLDDE \
         --file GildeGold_TL.exe --description "..."
 
+Data symbols (globals) come from guild-rebrew's rebrew-data.toml of the same module and are written with signature 0
+(data has no code to sign; e1400patch check skips them). guild-rebrew has no data rows for the German builds yet; for
+those, --data-twins FROM_MODULE FROM_FILE TWIN_MAP derives each address from a module that has the row: every function
+pair of TWIN_MAP (guild-rebrew docs/de/map-en-de.csv: en_va,de_va) whose FROM copy uses the address votes for the operand
+at the same offset of its twin (same opcode bytes before it). Only a unanimous vote of at least 10 references from at
+least 5 functions is accepted.
+
 Game tables also get text_sha256, the code hash that identifies the build in memory (docs/builds.md). --file may then be
 a decrypted copy of an encrypted executable (e.g. Steamless output); --sha256 gives the hash of the distributed file, which
 is what sha256= must name.
@@ -114,12 +121,22 @@ class PeFile:
         return None
 
 
-def rebrew_functions(directory: Path, module: str, wanted: list[str]) -> dict[str, int]:
-    """Names of one module from guild-rebrew's function store (rows keyed "<MODULE>.0x<va>")."""
+_STORES: dict[Path, dict] = {}
+
+
+def rebrew_store(path: Path) -> dict:
+    """A guild-rebrew TOML store, parsed once (rebrew-functions.toml is large)."""
     import tomllib
 
-    with open(directory / "rebrew-functions.toml", "rb") as file:
-        rows = tomllib.load(file)
+    if path not in _STORES:
+        with open(path, "rb") as file:
+            _STORES[path] = tomllib.load(file)
+    return _STORES[path]
+
+
+def rebrew_functions(directory: Path, module: str, wanted: list[str]) -> dict[str, int]:
+    """Names of one module from guild-rebrew's function store (rows keyed "<MODULE>.0x<va>")."""
+    rows = rebrew_store(directory / "rebrew-functions.toml")
     functions: dict[str, int] = {}
     ambiguous: set[str] = set()
     for key, row in rows.items():
@@ -134,6 +151,48 @@ def rebrew_functions(directory: Path, module: str, wanted: list[str]) -> dict[st
             print(f"  ambiguous in guild-rebrew {module}: {name} (skipped)", file=sys.stderr)
         del functions[name]
     return functions
+
+
+def rebrew_data(directory: Path, module: str) -> dict[str, int]:
+    """Globals of one module from guild-rebrew's data store (rows keyed "<MODULE>.0x<va>")."""
+    rows = rebrew_store(directory / "rebrew-data.toml")
+    data: dict[str, int] = {}
+    for key, row in rows.items():
+        if isinstance(row, dict) and key.startswith(f"{module}.0x") and row.get("name"):
+            data.setdefault(row["name"], int(key.split(".", 1)[1], 16))
+    return data
+
+
+TWIN_MIN_VOTES = 10
+TWIN_MIN_FUNCTIONS = 5
+
+
+def twin_vote(source: PeFile, target: PeFile, twins: list[tuple[int, int]], address: int) -> tuple[int | None, str]:
+    """Address in target of the global at address in source, voted by twin functions (see the module docstring)."""
+    import collections
+
+    needle = struct.pack("<I", address)
+    votes: collections.Counter[int] = collections.Counter()
+    voters: set[int] = set()
+    functions = 0
+    starts = [va for va, _ in twins]
+    for i, (va_a, va_b) in enumerate(twins):
+        size = min((starts[i + 1] if i + 1 < len(starts) else va_a + 0x400) - va_a, 0x2000)
+        code_a = source.at(va_a - source.image_base, size) or b""
+        code_b = target.at(va_b - target.image_base, size) or b""
+        offsets = [k for k in range(len(code_a) - 3) if code_a[k : k + 4] == needle]
+        if offsets:
+            functions += 1
+        for k in offsets:
+            if k >= 3 and k + 4 <= len(code_b) and code_a[k - 3 : k] == code_b[k - 3 : k]:
+                votes[struct.unpack_from("<I", code_b, k)[0]] += 1
+                voters.add(va_a)
+    total = sum(votes.values())
+    detail = f"{functions} function(s) use it, {len(voters)} voted: " + ", ".join(
+        f"0x{v:08x} ({n} votes)" for v, n in votes.most_common(3))
+    if len(votes) == 1 and total >= TWIN_MIN_VOTES and len(voters) >= TWIN_MIN_FUNCTIONS:
+        return next(iter(votes)), detail
+    return None, detail
 
 
 def decomp_functions(directory: Path, program: str) -> dict[str, int]:
@@ -159,12 +218,16 @@ def main() -> int:
     parser.add_argument("--sha256", help="SHA-256 of the distributed file, when --file is a decrypted copy of it")
     parser.add_argument("--file-name", help="file name for file= (default: the name of --file)")
     parser.add_argument("--symbols", help="symbol list (default: builds/symbols/<target>.txt)")
+    parser.add_argument("--data-twins", nargs=3, metavar=("FROM_MODULE", "FROM_FILE", "TWIN_MAP"),
+                        help="derive data symbols missing in --module from FROM_MODULE by twin functions")
     args = parser.parse_args()
 
     if args.module and not args.rebrew:
         parser.error("--rebrew or REBREW_DIR (.env) is required with --module")
     if args.program and not args.decomp:
         parser.error("--decomp or DECOMP_DIR (.env) is required with --program")
+    if args.data_twins and not args.module:
+        parser.error("--data-twins needs --module (the data rows come from guild-rebrew)")
     path = Path(os.path.expandvars(args.file.replace("%GAME_DIR%", env.get("GAME_DIR", ""))))
     data = path.read_bytes()
     image = PeFile(data)
@@ -177,12 +240,31 @@ def main() -> int:
     ]
     wanted = [name for name in wanted if name]
 
+    data_symbols: dict[str, int] = {}
     if args.module:
         functions = rebrew_functions(Path(args.rebrew), args.module, wanted)
+        data_symbols = rebrew_data(Path(args.rebrew), args.module)
         origin = f"guild-rebrew module {args.module}"
     else:
         functions = decomp_functions(Path(args.decomp), args.program)
         origin = "the decompilation symbols"
+    derived: dict[str, str] = {}
+    if args.data_twins:
+        from_module, from_file, twin_map = args.data_twins
+        source = PeFile(Path(from_file).read_bytes())
+        source_data = rebrew_data(Path(args.rebrew), from_module)
+        with open(twin_map, newline="", encoding="utf-8") as file:
+            twins = sorted((int(row["en_va"], 16), int(row["de_va"], 16)) for row in csv.DictReader(file))
+        for name in wanted:
+            if name in functions or name in data_symbols or name not in source_data:
+                continue
+            if name in rebrew_functions(Path(args.rebrew), from_module, [name]):
+                continue  # a function missing in this build, not a global
+            address, detail = twin_vote(source, image, twins, source_data[name])
+            print(f"  {name}: {from_module} 0x{source_data[name]:08x} -> {detail}", file=sys.stderr)
+            if address is not None:
+                data_symbols[name] = address
+                derived[name] = f"from {from_module} 0x{source_data[name]:08x} by {detail}"
 
     lines = [
         f"; Generated by tools/build_table.py from {origin}. Names, RVAs and signatures only.",
@@ -196,7 +278,17 @@ def main() -> int:
         lines.append(f"text_sha256={image.text_sha256()}")
     lines += [f"description={args.description}", "[symbols]"]
     missing = []
+    source_functions = set()
+    if args.module:
+        for module in {args.module} | ({args.data_twins[0]} if args.data_twins else set()):
+            source_functions |= set(rebrew_functions(Path(args.rebrew), module, wanted))
     for name in wanted:
+        if name not in functions and name in data_symbols and name not in source_functions:
+            rva = data_symbols[name] - image.image_base
+            if name in derived:
+                lines.append(f"; {name}: data, {derived[name]}")
+            lines.append(f"{name}=0x{rva:08x},0x00000000")
+            continue
         if name not in functions:
             missing.append(name)
             continue

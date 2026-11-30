@@ -53,3 +53,16 @@ add_test(NAME crashlog
         $<TARGET_FILE:fixture_fixed>
         $<TARGET_FILE:patch_crashlog>
         "${CMAKE_BINARY_DIR}/test-work")
+
+# harvestfix against a stand-in game executable (fixture_game): cancelled issuerless harvests, lease repair, rulers' leases
+add_library(fixture_game SHARED fixture_game.c)
+set_target_properties(fixture_game PROPERTIES PREFIX "")
+add_executable(test_harvestfix test_harvestfix.c)
+target_link_libraries(test_harvestfix PRIVATE e1400patch_core)
+add_dependencies(test_harvestfix e1400patch_loader fixture_game patch_harvestfix)
+add_test(NAME harvestfix
+    COMMAND test_harvestfix $<TARGET_FILE:e1400patch_loader> $<TARGET_FILE:fixture_game> $<TARGET_FILE:patch_harvestfix>
+        "${CMAKE_BINARY_DIR}/test-work")
+add_test(NAME harvestfix-settings-off
+    COMMAND test_harvestfix $<TARGET_FILE:e1400patch_loader> $<TARGET_FILE:fixture_game> $<TARGET_FILE:patch_harvestfix>
+        "${CMAKE_BINARY_DIR}/test-work" --off)

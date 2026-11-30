@@ -1,0 +1,33 @@
+2026-11-30 13:42:09.956 [  304] e1400patch 0.3.0-4-ge3927e3 (patch API 1), game <GAME>
+2026-11-30 13:42:09.973 [  304] 3 build table(s) in <GAME>\e1400patch\builds
+2026-11-30 13:42:10.050 [  304] patch crashlog 0.1.0 loaded (<GAME>\patches\crashlog)
+2026-11-30 13:42:10.050 [  304] patch harvestfix 0.2.0 loaded (<GAME>\patches\harvestfix)
+2026-11-30 13:42:10.050 [  304] patch netfix 0.1.0 loaded (<GAME>\patches\netfix)
+2026-11-30 13:42:10.067 [  304] attach game: <GAME>\Europa1400Gold.exe, sha256 4e5545c7e24460ad75f8f0c135d5121dd85dd7ec511f212838840090e06efc69
+2026-11-30 13:42:10.069 [  304] attach game: code hash 52877ae2f48f41702e3e3e544f44da82a8a887d9acebd4448d67cdaced1bf2c8 (identified in memory)
+2026-11-30 13:42:10.069 [  304] attach game: build game-de-2.06-d3d8
+2026-11-30 13:42:10.070 [  304] crashlog: crash reports on (e1400patch\crashes, newest 5 kept, save games included)
+2026-11-30 13:42:10.075 [  304] crashlog: applied to game
+2026-11-30 13:42:10.080 [  304] harvestfix: applied to game
+2026-11-30 13:42:10.080 [  304] game: 2 patch(es) applied
+2026-11-30 15:55:00.018 [  304] crashlog: savegame loaded: Gamedata\Saves\QUICKSAVE.SAV, 1395750 bytes, sha256 1748e790dda61e8b71f2bf3c457ab46bc48c687d793525213e45283e49003ed2
+2026-11-30 15:55:10.983 [  304] harvestfix: action 0073AFEC (kind 0x28) has no issuer: cancelled (1 so far)
+2026-11-30 15:55:11.964 [  304] harvestfix: action 00731830 (kind 0x28) has no issuer: cancelled (2 so far)
+2026-11-30 15:55:11.964 [  304] harvestfix: action 00737FF0 (kind 0x28) has no issuer: cancelled (3 so far)
+2026-11-30 15:55:13.016 [  304] harvestfix: action 00731830 (kind 0x28) has no issuer: cancelled (4 so far)
+2026-11-30 15:55:13.016 [  304] harvestfix: action 007364B4 (kind 0x28) has no issuer: cancelled (5 so far)
+2026-11-30 15:55:14.062 [  304] harvestfix: action 0072C14C (kind 0x28) has no issuer: cancelled (6 so far)
+2026-11-30 15:55:14.062 [  304] harvestfix: action 0072D374 (kind 0x28) has no issuer: cancelled (7 so far)
+2026-11-30 15:55:15.041 [  304] harvestfix: action 0072C14C (kind 0x28) has no issuer: cancelled (8 so far)
+2026-11-30 15:55:15.041 [  304] harvestfix: action 0072CBAC (kind 0x28) has no issuer: cancelled (9 so far)
+2026-11-30 15:55:15.953 [  304] harvestfix: action 00736C7C (kind 0x28) has no issuer: cancelled (10 so far)
+2026-11-30 15:55:15.953 [  304] harvestfix: action 00738CE8 (kind 0x28) has no issuer: cancelled (11 so far)
+2026-11-30 15:55:17.034 [  304] harvestfix: action 0072E450 (kind 0x28) has no issuer: cancelled (12 so far)
+2026-11-30 15:55:17.035 [  304] harvestfix: action 00736C7C (kind 0x28) has no issuer: cancelled (13 so far)
+2026-11-30 15:55:17.932 [  304] harvestfix: action 0072E450 (kind 0x28) has no issuer: cancelled (14 so far)
+2026-11-30 15:55:17.932 [  304] harvestfix: action 007311B4 (kind 0x28) has no issuer: cancelled (15 so far)
+2026-11-30 15:55:19.027 [  304] harvestfix: action 007311B4 (kind 0x28) has no issuer: cancelled (16 so far)
+2026-11-30 15:55:19.028 [  304] harvestfix: action 0073144C (kind 0x28) has no issuer: cancelled (17 so far)
+2026-11-30 15:55:20.002 [  304] harvestfix: action 00729150 (kind 0x28) has no issuer: cancelled (18 so far)
+2026-11-30 15:55:20.002 [  304] harvestfix: action 0072DC88 (kind 0x28) has no issuer: cancelled (19 so far)
+2026-11-30 15:55:20.930 [  304] harvestfix: action 0072C298 (kind 0x28) has no issuer: cancelled (20 so far)

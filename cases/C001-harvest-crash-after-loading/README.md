@@ -55,14 +55,34 @@ this lease is likely, not proven (it needs an earlier save).
 
 ## Fix and test
 
-[harvestfix](../../patches/harvestfix/README.md) ends harvest actions without a valid issuer before the handler runs.
+[harvestfix](../../patches/harvestfix/README.md) 0.2.0 has three parts: lease work without issuer is cancelled like
+work whose issuer died (1), leases with an empty holder slot go back to the town (2, `repair_leases`), and rulers hand
+their buildings to the town before they leave office (3, `return_leases`).
 
-`logs/2026-11-29-harvestfix-e1400patch.log` (Wine, decrypted Steam exe, crashlog and harvestfix active): the save is
-loaded (`sha256 adb9b0df…`), and 36 seconds later harvestfix ends the action with index `0xffff` instead of the crash:
+Two test saves derived from this one (same reporter's save, only the holder slot of forest 242 changed, offset 0x27 of
+its building record):
 
-```
-crashlog: savegame loaded: Gamedata\Saves\QUICKSAVE.SAV, 1416746 bytes, sha256 adb9b0df…
-harvestfix: harvest action 0073AFEC has no character (index 0xffff): ended instead of crashing (1 so far)
-```
+| Save | Forest 242 held by | SHA-256 |
+|---|---|---|
+| `T2_EMPTY_OWNER.SAV` | slot 767, which is empty (the state after a ruler's death, before the slot is reused) | `1748e790…` |
+| `T3_POPE_LEASE.SAV` | slot 158, the current pope Eugenius IV. | `688cdd45…` |
 
-The game keeps running. Players confirmed the fix in play.
+For T3 the pope's office has to end in the save's year: in a copy of the game, change Eugenius IV.'s end year in
+`resources\gamedata\ai\HISTORICAL.DFN` from 1447 to 1431 (the 32-bit value 8 bytes after the start of his entry, which
+begins 12 bytes before the name). Load the saves as `QUICKSAVE.SAV` (see above).
+
+Game tests, 2026-11-30, Wine, decrypted Steam exe, harvestfix 0.2.0 (logs in `logs/`, played with the window focused):
+
+| Test | Save | Settings | Result |
+|---|---|---|---|
+| A | this save | defaults | the broken harvest (slot 249) is cancelled 12 s after loading; a full game day without crash |
+| B | T2 | `repair_leases=0`, `return_leases=0` | the lease AI issues new harvests without issuer for forest 242 about once a second; all cancelled, no crash (diagnosis confirmed) |
+| C | T2 | defaults | 2 s after loading `building 242: owner slot 767 is empty, lease given back to the town`; no new work without issuer; in the game the forest belongs to Nürnberg |
+| D | T3 | `repair_leases=0` | early 1432 the pope dies: `ruler 10621 leaves office: buildings handed to the town first`; saved afterwards, forest 242 is held by the town (slot 0) |
+| E | T3 | both off | the pope dies; saved afterwards, forest 242 is still held by the now empty slot 158 (the game shows no holder, the info tab the town as proprietor), and the lease AI issues work without issuer at once (kind 0x04 in winter) |
+
+E reproduces the cause, D shows part 3 preventing it, B and C show the effect on a damaged save and part 2 repairing
+it, A shows part 1 keeping the reported save playable.
+
+Earlier, version 0.1.0 (which ended the action directly) was tested with this save on 2026-11-29
+(`logs/2026-11-29-harvestfix-e1400patch.log`), and players confirmed it in play.
