@@ -1,17 +1,23 @@
 /* Original wrapper; interface and validation notes are in README.md. */
 #include <windows.h>
+#include <float.h>
+#include <math.h>
 #include <string.h>
 #include "e1400patch/patch_api.h"
 
 typedef void (__cdecl *ShadowInit)(uint32_t, uint32_t, uint32_t, uint32_t,
                                   uint8_t, char, int32_t);
 typedef int (__cdecl *AddObject)(void *, void *);
+typedef float (__cdecl *ReceiverHeight)(void *, void *, void *);
+typedef const void *(__cdecl *WorldBounds)(const void *, const void *, const void *);
 static ShadowInit g_init;
 static AddObject g_add_object;
+static ReceiverHeight g_receiver_height;
 static volatile LONG *g_grid_side;
 static const E1400PatchApi *g_api;
 static int g_filter_logged;
 static int g_coffin_logged;
+static int g_height_logged;
 
 static void *pointer_at(const void *object, size_t offset)
 {
@@ -27,6 +33,13 @@ static int32_t integer_at(const void *object, size_t offset)
     return value;
 }
 
+static float float_at(const void *object, size_t offset)
+{
+    float value;
+    memcpy(&value, (const unsigned char *)object + offset, sizeof(value));
+    return value;
+}
+
 static int named(const void *node, const char *name)
 {
     return node && !_strnicmp((const char *)node, name, 64);
@@ -38,11 +51,11 @@ static int room_shadow_grid(const void *grid)
         !pointer_at(grid, 0x24) && pointer_at(grid, 0x28);
 }
 
-static int chapel_coffin(const void *node)
+static const void *chapel_stand(const void *node)
 {
     const void *child;
     if (!named(node, "ub_SARG_DECKEL") || integer_at(node, 0x218) != 4 ||
-        (((const unsigned char *)node)[0x216] & 3) != 3) return 0;
+        (((const unsigned char *)node)[0x216] & 3) != 3) return NULL;
 
     /* Identify the chapel's coffin-on-table assembly before the loader has
      * assigned the scene filename. Other coffins pass through. A bounded
@@ -50,10 +63,15 @@ static int chapel_coffin(const void *node)
     child = pointer_at(node, 0x200);
     for (unsigned i = 0; child && i < 32; ++i) {
         if (pointer_at(child, 0x1fc) != node) break;
-        if (integer_at(child, 0x218) == 4 && named(child, "ub_TISCH2_STEINMETZ")) return 1;
+        if (integer_at(child, 0x218) == 4 && named(child, "ub_TISCH2_STEINMETZ")) return child;
         child = pointer_at(child, 0x1f4);
     }
-    return 0;
+    return NULL;
+}
+
+static int chapel_coffin(const void *node)
+{
+    return chapel_stand(node) != NULL;
 }
 
 static int chapel_receiver_decoration(const void *node, const void *grid)
@@ -90,6 +108,49 @@ static int __cdecl add_receiver_object(void *node, void *grid)
     return g_add_object(node, grid);
 }
 
+static int stand_projection_height(const void *stand, float *height)
+{
+    const void *mesh = pointer_at(stand, 0x1cc);
+    const void *instance = pointer_at(stand, 0x1ec);
+    const void *header, *points;
+    WorldBounds bounds;
+    float lowest = FLT_MAX, adjustment;
+    if (!mesh || !instance || (((const unsigned char *)stand)[0x215] & 0x10)) return 0;
+    header = pointer_at(mesh, 0x318);
+    if (!header) return 0;
+    bounds = (WorldBounds)pointer_at(header, 0x1f0);
+    if (!bounds) return 0;
+    points = bounds(stand, mesh, (const unsigned char *)instance + 8);
+    if (!points) return 0;
+    for (unsigned corner = 0; corner < 8; ++corner) {
+        float y = float_at(points, corner * 0x50 + 4);
+        if (!isfinite(y)) return 0;
+        if (y < lowest) lowest = y;
+    }
+    adjustment = float_at(instance, 0x15f4);
+    if (!isfinite(adjustment) || !isfinite(lowest + adjustment)) return 0;
+    *height = lowest + adjustment;
+    return 1;
+}
+
+static float __cdecl receiver_height(void *node, void *mesh, void *projector)
+{
+    const void *stand = chapel_stand(node);
+    float height;
+    if (!stand && named(node, "ub_TISCH2_STEINMETZ")) {
+        stand = chapel_stand(pointer_at(node, 0x1fc));
+        if (stand != node) stand = NULL;
+    }
+    if (stand && stand_projection_height(stand, &height)) {
+        if (!g_height_logged && g_api->log) {
+            g_api->log(g_api, "chapel coffin/table projection anchored to stand feet (height %.3f)", height);
+            g_height_logged = 1;
+        }
+        return height;
+    }
+    return g_receiver_height(node, mesh, projector);
+}
+
 static void __cdecl init_shadows(uint32_t texture_size, uint32_t texture_max,
                                 uint32_t capacity, uint32_t batch_size,
                                 uint8_t option, char alpha, int32_t grid_side)
@@ -121,5 +182,7 @@ E1400_PATCH_EXPORT int __cdecl e1400_patch_apply(const E1400PatchApi *api, E1400
     if (api->log) api->log(api, "enabled by patch configuration; installing shadow_init hook (room grid side 128)");
     result = api->hook(api, target, "shadow_init", (void *)init_shadows, (void **)&g_init);
     if (result) return result;
-    return api->hook(api, target, "nav_grid_add_object", (void *)add_receiver_object, (void **)&g_add_object);
+    result = api->hook(api, target, "nav_grid_add_object", (void *)add_receiver_object, (void **)&g_add_object);
+    if (result) return result;
+    return api->hook(api, target, "shadow_receiver_height", (void *)receiver_height, (void **)&g_receiver_height);
 }

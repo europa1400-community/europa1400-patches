@@ -7,10 +7,15 @@
 #include "../patches/shadowfix/shadowfix.c"
 
 static int failures, hooks, calls, hook_result, missing_symbol, completion_logs;
-static int object_calls, fail_object_hook, coffin_logs;
+static int object_calls, fail_object_hook, fail_height_hook, coffin_logs;
 static volatile LONG stored_side = 32;
 static unsigned char store_site[16];
-static void *hook_target, *object_hook_target;
+static void *hook_target, *object_hook_target, *height_hook_target;
+static const void *bounds_stand, *bounds_mesh, *bounds_matrix;
+static unsigned char bounds_points[8 * 0x50];
+static int missing_bounds;
+static void *last_height_node, *last_height_mesh, *last_height_projector;
+static void *fixture_coffin, *fixture_stand;
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "line %d: %s\n", __LINE__, #x); ++failures; } } while (0)
 
 static __declspec(noinline) void __cdecl original(uint32_t size, uint32_t maximum, uint32_t capacity,
@@ -143,6 +148,89 @@ static void receiver_regression(void)
     CHECK(invoke(nodes[1], grid) == 1 && object_calls == previous && heights[1] == 4);
 }
 
+static __declspec(noinline) const void *__cdecl fixture_bounds(const void *node, const void *mesh, const void *matrix)
+{
+    CHECK(node == bounds_stand && mesh == bounds_mesh && matrix == bounds_matrix);
+    return missing_bounds ? NULL : bounds_points;
+}
+
+static __declspec(noinline) float __cdecl original_height(void *node, void *mesh, void *projector)
+{
+    last_height_node = node; last_height_mesh = mesh; last_height_projector = projector;
+    if (node == fixture_coffin) return 30.0f;
+    if (node == fixture_stand)
+        return ((unsigned char *)fixture_coffin)[0x215] & 1 ? 30.0f : 9.5f;
+    return 17.5f;
+}
+
+static void put_float(void *object, size_t offset, float value)
+{
+    memcpy((unsigned char *)object + offset, &value, sizeof(value));
+}
+
+static void projection_regression(void)
+{
+    unsigned char nodes[2][0x224] = {{0}}, before[sizeof(nodes)];
+    unsigned char mesh[0x31c] = {0}, header[0x1f4] = {0}, instance[0x15f8] = {0};
+    unsigned char projector = 0;
+    ReceiverHeight volatile invoke = original_height;
+    fixture_coffin = nodes[0]; fixture_stand = nodes[1];
+    strcpy((char *)nodes[0], "ub_SARG_DECKEL");
+    strcpy((char *)nodes[1], "ub_TISCH2_STEINMETZ");
+    put_integer(nodes[0], 0x218, 4); put_integer(nodes[1], 0x218, 4);
+    nodes[0][0x216] = 0x27; nodes[1][0x216] = 0xa3;
+    nodes[0][0x215] = nodes[1][0x215] = 1;
+    put_pointer(nodes[0], 0x200, nodes[1]);
+    put_pointer(nodes[1], 0x1fc, nodes[0]);
+    put_pointer(nodes[1], 0x1cc, mesh); put_pointer(nodes[1], 0x1ec, instance);
+    put_pointer(mesh, 0x318, header);
+    put_pointer(header, 0x1f0, (const void *)fixture_bounds);
+    put_float(instance, 0x15f4, 2.5f);
+    for (unsigned i = 0; i < 8; ++i) put_float(bounds_points, i * 0x50 + 4, 12.0f + i);
+    put_float(bounds_points, 3 * 0x50 + 4, 7.0f);
+    bounds_stand = nodes[1]; bounds_mesh = mesh; bounds_matrix = instance + 8;
+    memcpy(before, nodes, sizeof(nodes));
+
+    /* Reproduce the regression: an enabled parent raises the original child plane. */
+    CHECK(g_receiver_height(nodes[1], mesh, &projector) == 30.0f);
+    nodes[0][0x215] = 0;
+    CHECK(g_receiver_height(nodes[1], mesh, &projector) == 9.5f);
+    nodes[0][0x215] = 1;
+    CHECK(invoke(nodes[0], mesh, &projector) == 9.5f);
+    CHECK(invoke(nodes[1], mesh, &projector) == 9.5f);
+    CHECK(memcmp(before, nodes, sizeof(nodes)) == 0); /* No temporary parent/flag mutations. */
+    CHECK(invoke(nodes[1], mesh, &projector) == 9.5f); /* Independent of cached parent slots. */
+
+    CHECK(invoke(NULL, mesh, &projector) == 17.5f);
+    CHECK(last_height_node == NULL && last_height_mesh == mesh && last_height_projector == &projector);
+    strcpy((char *)nodes[0], "other_coffin");
+    CHECK(invoke(nodes[1], mesh, &projector) == 30.0f);
+    strcpy((char *)nodes[0], "ub_SARG_DECKEL");
+    missing_bounds = 1;
+    CHECK(invoke(nodes[1], mesh, &projector) == 30.0f);
+    missing_bounds = 0;
+    put_pointer(nodes[1], 0x1cc, NULL);
+    CHECK(invoke(nodes[1], mesh, &projector) == 30.0f);
+    put_pointer(nodes[1], 0x1cc, mesh); put_pointer(nodes[1], 0x1ec, NULL);
+    CHECK(invoke(nodes[1], mesh, &projector) == 30.0f);
+    put_pointer(nodes[1], 0x1ec, instance); put_pointer(mesh, 0x318, NULL);
+    CHECK(invoke(nodes[1], mesh, &projector) == 30.0f);
+    put_pointer(mesh, 0x318, header); put_pointer(header, 0x1f0, NULL);
+    CHECK(invoke(nodes[1], mesh, &projector) == 30.0f);
+    put_pointer(header, 0x1f0, (const void *)fixture_bounds);
+    put_float(bounds_points, 4, NAN);
+    CHECK(invoke(nodes[0], mesh, &projector) == 30.0f);
+    put_float(bounds_points, 4, 12.0f); put_float(instance, 0x15f4, INFINITY);
+    CHECK(invoke(nodes[0], mesh, &projector) == 30.0f);
+    put_float(instance, 0x15f4, 2.5f);
+    nodes[1][0x215] |= 0x10;
+    CHECK(invoke(nodes[1], mesh, &projector) == 30.0f); /* Alternate authored height mode. */
+    nodes[1][0x215] &= ~0x10;
+    CHECK(invoke(nodes[0], mesh, &projector) == 9.5f);
+    CHECK(invoke(nodes[1], mesh, &projector) == 9.5f);
+    CHECK(memcmp(before, nodes, sizeof(nodes)) == 0);
+}
+
 static void record_log(const E1400PatchApi *api, const char *format, ...)
 {
     char text[256];
@@ -170,10 +258,13 @@ static int capture(const E1400PatchApi *api, E1400Target target, const char *nam
     if (hook_result) return hook_result;
     if (!strcmp(name, "shadow_init")) {
         CHECK(MH_CreateHook(hook_target, replacement, trampoline) == MH_OK);
-    } else {
-        CHECK(!strcmp(name, "nav_grid_add_object"));
+    } else if (!strcmp(name, "nav_grid_add_object")) {
         if (fail_object_hook) return E1400_ERROR_CONFLICT;
         CHECK(MH_CreateHook(object_hook_target, replacement, trampoline) == MH_OK);
+    } else {
+        CHECK(!strcmp(name, "shadow_receiver_height"));
+        if (fail_height_hook) return E1400_ERROR_CONFLICT;
+        CHECK(MH_CreateHook(height_hook_target, replacement, trampoline) == MH_OK);
     }
     return 0;
 }
@@ -199,6 +290,7 @@ int main(int argc, char **argv)
     memcpy(store_site + 1, &slot, sizeof(slot));
     hook_target = (void *)original;
     object_hook_target = (void *)original_add;
+    height_hook_target = (void *)original_height;
     api.api_version = 2; api.struct_size = sizeof(api); api.hook = capture;
     api.symbol = symbol; api.log = record_log;
     CHECK(e1400_patch_apply(NULL, E1400_TARGET_GAME) != 0);
@@ -229,6 +321,11 @@ int main(int argc, char **argv)
     CHECK(e1400_patch_apply(&api, E1400_TARGET_GAME) == E1400_ERROR_CONFLICT);
     CHECK(MH_RemoveHook(hook_target) == MH_OK); /* Loader discards the first reservation on failure. */
     fail_object_hook = 0;
+    fail_height_hook = 1;
+    CHECK(e1400_patch_apply(&api, E1400_TARGET_GAME) == E1400_ERROR_CONFLICT);
+    CHECK(MH_RemoveHook(hook_target) == MH_OK);
+    CHECK(MH_RemoveHook(object_hook_target) == MH_OK);
+    fail_height_hook = 0;
     CHECK(e1400_patch_apply(&api, E1400_TARGET_GAME) == 0);
     CHECK(MH_EnableHook(MH_ALL_HOOKS) == MH_OK);
     invoke(64, 128, 256, 32, 0xa5, 1, 32);
@@ -237,6 +334,7 @@ int main(int argc, char **argv)
     invoke(64, 128, 256, 32, 0xa5, 1, 32);
     CHECK(stored_side == 128 && completion_logs == 2);
     receiver_regression();
+    projection_regression();
     /* Both room loading and scene switching consume this same stored side. */
     CHECK((size_t)stored_side * stored_side == 16384);
     CHECK(!e1400_ini_set(config, "patches", "shadowfix", "0"));

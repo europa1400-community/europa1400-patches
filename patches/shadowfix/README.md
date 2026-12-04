@@ -11,7 +11,7 @@ receiver sampling to address the separate steep-triangle artifact below.
 
 ## Patch manager
 
-Install shadowfix 0.1.4 and its matching loader build table, then launch with the
+Install shadowfix 0.1.5 and its matching loader build table, then launch with the
 patch manager's ordinary **Play** button. Installing the module is the opt-in:
 its manifest uses `enabled=1`, like other installed patches. Removing it through
 the manager restores the original room shadow resolution on the next launch.
@@ -42,7 +42,9 @@ from receiver heights. The engine samples the floor beneath them normally.
 Other objects and grids go through the original callback. The filter does not
 change the decorations' flags, meshes, hierarchy, navigation or casting behavior.
 Version 0.1.4 additionally enables the coffin's caster bit for this same assembly,
-as described below.
+as described below. Version 0.1.5 uses the stand's original projection height for
+both that coffin and stand, preventing the parent caster from shifting the leg
+shadows.
 
 Look in `e1400patch/logs/e1400patch.log` for:
 
@@ -55,6 +57,8 @@ Look in `e1400patch/logs/e1400patch.log` for:
   This is logged once per process, when the first matching node is encountered.
 - `chapel coffin shadow casting enabled`: the matching coffin's caster flag was
   switched on during room-grid preparation.
+- `chapel coffin/table projection anchored to stand feet (height ...)`: the
+  assembly's shared plane was obtained from the stand's world bounds.
 
 The generic loader message `applied to game` alone does not establish that the
 shadow callback ran or that the image improved. If the completion line is absent,
@@ -69,6 +73,7 @@ Supported build: German Gold 2.06, `game-de-2.06`.
 |---|---|---|
 | `shadow_init` | `0x00456750` | cdecl, void; four 32-bit setup arguments, a byte option, a char alpha option, and a 32-bit room grid side |
 | `shadow_grid_store` | `0x00456784` | `shadow_init + 0x34`; verified absolute store, relocated data address operand at +1 |
+| `shadow_receiver_height` | `0x00457140` | cdecl, `(node, mesh, projector)`, floating result in x87 ST0 |
 | `nav_grid_add_object` | `0x0045a9d0` | cdecl, `(node, grid)`, integer traversal result; returning 1 continues the walk |
 | Stored side | `0x006b89b0` | writable 32-bit engine state, consumed by room-grid creation |
 
@@ -160,6 +165,34 @@ positions, the existing table shadow, and whether the steep receiver wedge stays
 absent. Restarting with shadowfix disabled restores the authored caster setting.
 No on-disk scene asset is modified.
 
+## Shared projection-height correction (0.1.5 test)
+
+The 0.1.4 screenshots show shifted table-leg shadows after coffin casting was
+enabled. The geometry is unchanged. The table is a child of the coffin, and
+`shadow_receiver_height` (0x00457140) can inherit the projection plane from a
+shadow-casting ancestor's active slot. Turning on the coffin therefore changes
+the table's plane as well. In the live geometry, the stand's lowest world bound
+is about -6.854 and the coffin's about 22.794 before the per-instance height
+adjustment: they are different projection references.
+
+Version 0.1.5 uses the stand's independent feet plane for both the matched
+coffin and that exact stand. Obtain the stand's eight world-space bounds through
+the engine's existing mesh-bounds callback, select their lowest Y, and add its
+per-instance shadow-height adjustment. This is the stand's ordinary static-mesh
+reference before parent inheritance. Delegate every unrelated height query to the
+original engine. Preserve object transforms, parent links, casting flags and
+receiver sampling. If required stand data is unavailable or uses the alternate
+height mode, retain the original height query. The bounds callback stays owned
+by the engine; the wrapper only selects the projection reference from its result.
+
+Interface: `shadow_receiver_height` is cdecl, returning a floating result in x87
+ST0; its caller supplies `(node, mesh, projector)`. A node has mesh `+0x1cc` and
+instance `+0x1ec`; the instance's world matrix starts at `+8` and its shadow-height
+adjustment is at `+0x15f4`. The mesh header is at `+0x318`; its bounds callback at
+`+0x1f0` is cdecl `(node, mesh, world_matrix)`, returning eight point records of
+0x50 bytes with Y at +4 (`bgf_bounds_world`, 0x00455910, for the chapel stand).
+No original bounds calculation or height-getter implementation is reproduced.
+
 ## Validation and remaining work
 
 `test_shadowfix` installs the actual detour with MinHook over independent fixture
@@ -174,14 +207,21 @@ invalid stand relationships, already excluded children, and cyclic sibling lists
 Failure of the second hook registration is propagated for loader rollback. It does not
 execute game code or prove an improvement in the crypt.
 
-The 0.1.4 MSVC x86 Release run passed all 43 CTest cases and five Python tooling
+The 0.1.5 MSVC x86 Release run passed all 43 CTest cases and five Python tooling
 tests, including the native receiver-filter regression. Repository checks and
 `git diff --check` passed. The filter also matches exactly the three offending
 decorations in the read-only chapel capture. The user confirmed that version
 0.1.3 fixes the chapel receiver artifact in-game. Version 0.1.4 adds native-hook
 regressions for enabling only the matched coffin's caster bit, preservation of
 all other object bytes, repeated fills, and unchanged casting flags for other
-names, hierarchies and grid types. Its visible casting result is pending.
+names, hierarchies and grid types. The user reported shifted table-leg shadows
+with 0.1.4; the parent-plane inheritance correction is described above.
+The 0.1.5 native test reproduces that inheritance with a casting parent and checks
+that both the coffin and table now use the stand's independent height. It also
+checks the x87 return ABI, per-instance adjustment, exact assembly scope, unchanged
+parent/flag bytes, delegation for unrelated objects, and missing/non-finite bounds
+fallbacks. Failure of the third hook registration is propagated for rollback.
+The visible result of the shared-plane correction remains pending.
 The regression checks activation from the installed manifest default, explicit
 loader-INI overrides, and an unset legacy environment variable.
 The user tested the installed 0.1.1 build in-game and reported that it works.

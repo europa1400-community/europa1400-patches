@@ -38,3 +38,6 @@ shadow_grid_store=shadow_init+0x34
 
 # Per-object grid sampler: filter only the chapel coffin receiver decorations.
 nav_grid_add_object
+
+# Chapel assembly projection anchor; other receiver heights remain original.
+shadow_receiver_height
