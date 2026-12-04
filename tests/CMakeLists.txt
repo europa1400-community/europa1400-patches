@@ -1,3 +1,7 @@
+add_executable(test_shadowfix test_shadowfix.c)
+target_include_directories(test_shadowfix PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME shadowfix COMMAND test_shadowfix)
+
 # Tests without game files (they also run in CI).
 add_executable(test_fadefix test_fadefix.c ../patches/fadefix/fadefix.c)
 target_include_directories(test_fadefix PRIVATE "${PROJECT_SOURCE_DIR}/include")
