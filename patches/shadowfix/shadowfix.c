@@ -11,6 +11,7 @@ static AddObject g_add_object;
 static volatile LONG *g_grid_side;
 static const E1400PatchApi *g_api;
 static int g_filter_logged;
+static int g_coffin_logged;
 
 static void *pointer_at(const void *object, size_t offset)
 {
@@ -31,39 +32,59 @@ static int named(const void *node, const char *name)
     return node && !_strnicmp((const char *)node, name, 64);
 }
 
-static int chapel_receiver_decoration(const void *node, const void *grid)
+static int room_shadow_grid(const void *grid)
 {
-    const void *parent, *child;
-    const unsigned char *bytes = (const unsigned char *)node;
-    if (!node || !grid || integer_at(grid, 0x30) != 1 ||
-        pointer_at(grid, 0x24) || !pointer_at(grid, 0x28)) return 0;
-    if (integer_at(node, 0x218) != 4 || (bytes[0x216] & 3) ||
-        (!named(node, "ub_TOTENSCHAEDEL") && !named(node, "ub_KNOCHEN"))) return 0;
-    parent = pointer_at(node, 0x1fc);
-    if (!named(parent, "ub_SARG_DECKEL") || integer_at(parent, 0x218) != 4 ||
-        (((const unsigned char *)parent)[0x216] & 3) != 3) return 0;
+    return grid && integer_at(grid, 0x30) == 1 &&
+        !pointer_at(grid, 0x24) && pointer_at(grid, 0x28);
+}
+
+static int chapel_coffin(const void *node)
+{
+    const void *child;
+    if (!named(node, "ub_SARG_DECKEL") || integer_at(node, 0x218) != 4 ||
+        (((const unsigned char *)node)[0x216] & 3) != 3) return 0;
 
     /* Identify the chapel's coffin-on-table assembly before the loader has
-     * assigned the scene filename. Other skulls, bones and coffins pass through.
-     * A bounded sibling scan fails open on an unexpected hierarchy. */
-    child = pointer_at(parent, 0x200);
+     * assigned the scene filename. Other coffins pass through. A bounded
+     * sibling scan fails open on an unexpected hierarchy. */
+    child = pointer_at(node, 0x200);
     for (unsigned i = 0; child && i < 32; ++i) {
-        if (pointer_at(child, 0x1fc) != parent) break;
+        if (pointer_at(child, 0x1fc) != node) break;
         if (integer_at(child, 0x218) == 4 && named(child, "ub_TISCH2_STEINMETZ")) return 1;
         child = pointer_at(child, 0x1f4);
     }
     return 0;
 }
 
+static int chapel_receiver_decoration(const void *node, const void *grid)
+{
+    const unsigned char *bytes = (const unsigned char *)node;
+    if (!node || !room_shadow_grid(grid) || integer_at(node, 0x218) != 4 || (bytes[0x216] & 3) ||
+        (!named(node, "ub_TOTENSCHAEDEL") && !named(node, "ub_KNOCHEN"))) return 0;
+    return chapel_coffin(pointer_at(node, 0x1fc));
+}
+
 static int __cdecl add_receiver_object(void *node, void *grid)
 {
+    if (room_shadow_grid(grid) && chapel_coffin(node)) {
+        unsigned char *flags = (unsigned char *)node + 0x215;
+        if (!(*flags & 1)) {
+            /* The renderer checks this caster bit on every shadow preparation.
+             * Set it before the first frame; preserve every other flag. */
+            *flags |= 1;
+            if (!g_coffin_logged && g_api->log) {
+                g_api->log(g_api, "chapel coffin shadow casting enabled");
+                g_coffin_logged = 1;
+            }
+        }
+    }
     if (chapel_receiver_decoration(node, grid)) {
         if (!g_filter_logged && g_api->log) {
             g_api->log(g_api, "chapel receiver filter active: excluding coffin skull/bones from height sampling");
             g_filter_logged = 1;
         }
-        /* Success continues the engine's scene traversal. No object flags or
-         * geometry are changed, so the decorations keep casting shadows. */
+        /* Success continues the engine's scene traversal. The decorations' flags and
+         * geometry stay untouched; their casting behavior is preserved. */
         return 1;
     }
     return g_add_object(node, grid);

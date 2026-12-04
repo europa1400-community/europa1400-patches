@@ -7,7 +7,7 @@
 #include "../patches/shadowfix/shadowfix.c"
 
 static int failures, hooks, calls, hook_result, missing_symbol, completion_logs;
-static int object_calls, fail_object_hook;
+static int object_calls, fail_object_hook, coffin_logs;
 static volatile LONG stored_side = 32;
 static unsigned char store_site[16];
 static void *hook_target, *object_hook_target;
@@ -57,7 +57,7 @@ static void receiver_regression(void)
     for (unsigned i = 0; i < 5; ++i) {
         strcpy((char *)nodes[i], names[i]);
         put_integer(nodes[i], 0x218, 4);
-        nodes[i][0x215] = 1; /* All retain their caster flag. */
+        nodes[i][0x215] = i == 0 ? 0x24 : 1; /* Coffin caster off; unrelated bits on. */
         nodes[i][0x216] = i == 0 ? 0x27 : (i == 4 ? 0xa3 : 0x20);
         if (i) put_pointer(nodes[i], 0x1fc, nodes[0]);
         if (i && i < 4) put_pointer(nodes[i], 0x1f4, nodes[i + 1]);
@@ -65,9 +65,39 @@ static void receiver_regression(void)
     put_pointer(nodes[0], 0x200, nodes[1]);
     memcpy(before, nodes, sizeof(nodes));
     previous = object_calls;
+    CHECK(invoke(nodes[0], grid) == 17 && object_calls == previous + 1);
+    before[0x215] |= 1;
+    CHECK(memcmp(before, nodes, sizeof(nodes)) == 0); /* Only the coffin caster bit changed. */
+    CHECK(coffin_logs == 1);
+    CHECK(invoke(nodes[0], grid) == 17 && coffin_logs == 1); /* Idempotent on refills. */
+    heights[1] = 4;
+    previous = object_calls;
     for (unsigned i = 1; i < 4; ++i) CHECK(invoke(nodes[i], grid) == 1);
     CHECK(object_calls == previous && heights[1] == 4);
     CHECK(memcmp(before, nodes, sizeof(nodes)) == 0); /* Geometry/caster flags untouched. */
+
+    /* The caster change is just as narrow as the receiver assembly match. */
+    nodes[0][0x215] = 0x24;
+    put_integer(grid, 0x30, 2);
+    CHECK(invoke(nodes[0], grid) == 17 && nodes[0][0x215] == 0x24);
+    put_integer(grid, 0x30, 1); put_pointer(grid, 0x24, nodes);
+    CHECK(invoke(nodes[0], grid) == 17 && nodes[0][0x215] == 0x24);
+    put_pointer(grid, 0x24, NULL); put_pointer(grid, 0x28, NULL);
+    CHECK(invoke(nodes[0], grid) == 17 && nodes[0][0x215] == 0x24);
+    put_pointer(grid, 0x28, heights);
+    strcpy((char *)nodes[0], "ub_SARG_DECKEL_other");
+    CHECK(invoke(nodes[0], grid) == 17 && nodes[0][0x215] == 0x24);
+    strcpy((char *)nodes[0], names[0]);
+    put_pointer(nodes[3], 0x1f4, NULL);
+    CHECK(invoke(nodes[0], grid) == 17 && nodes[0][0x215] == 0x24);
+    put_pointer(nodes[3], 0x1f4, nodes[4]);
+    nodes[0][0x216] = 0;
+    CHECK(invoke(nodes[0], grid) == 17 && nodes[0][0x215] == 0x24);
+    nodes[0][0x216] = 0x27;
+    put_integer(nodes[0], 0x218, 2);
+    CHECK(invoke(nodes[0], grid) == 17 && nodes[0][0x215] == 0x24);
+    put_integer(nodes[0], 0x218, 4);
+    CHECK(invoke(nodes[0], grid) == 17 && nodes[0][0x215] == 0x25);
 
     /* Every out-of-scope call still reaches the original callback and keeps its result. */
     CHECK(invoke(nodes[4], grid) == 17); /* Stand itself. */
@@ -122,6 +152,7 @@ static void record_log(const E1400PatchApi *api, const char *format, ...)
     vsnprintf(text, sizeof(text), format, args);
     va_end(args);
     if (strstr(text, "room grid side 32 -> 128")) ++completion_logs;
+    if (strstr(text, "chapel coffin shadow casting enabled")) ++coffin_logs;
 }
 
 static void *symbol(E1400Target target, const char *name)

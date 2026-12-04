@@ -11,7 +11,7 @@ receiver sampling to address the separate steep-triangle artifact below.
 
 ## Patch manager
 
-Install shadowfix 0.1.3 and its matching loader build table, then launch with the
+Install shadowfix 0.1.4 and its matching loader build table, then launch with the
 patch manager's ordinary **Play** button. Installing the module is the opt-in:
 its manifest uses `enabled=1`, like other installed patches. Removing it through
 the manager restores the original room shadow resolution on the next launch.
@@ -40,7 +40,9 @@ A second hook wraps the per-object grid sampler. On height-only mode-1 grids,
 it excludes the skull and bone children of the chapel coffin-on-table assembly
 from receiver heights. The engine samples the floor beneath them normally.
 Other objects and grids go through the original callback. The filter does not
-change object flags, meshes, hierarchy, navigation or shadow-caster behavior.
+change the decorations' flags, meshes, hierarchy, navigation or casting behavior.
+Version 0.1.4 additionally enables the coffin's caster bit for this same assembly,
+as described below.
 
 Look in `e1400patch/logs/e1400patch.log` for:
 
@@ -51,6 +53,8 @@ Look in `e1400patch/logs/e1400patch.log` for:
 - `chapel receiver filter active: excluding coffin skull/bones from height sampling`:
   the chapel assembly was found and its decorative receiver samples were skipped.
   This is logged once per process, when the first matching node is encountered.
+- `chapel coffin shadow casting enabled`: the matching coffin's caster flag was
+  switched on during room-grid preparation.
 
 The generic loader message `applied to game` alone does not establish that the
 shadow callback ran or that the image improved. If the completion line is absent,
@@ -135,6 +139,27 @@ filename: initial scene loading fills the receiver before assigning that name.
 Merely rejecting the steep triangles would leave holes where floor should receive
 the shadow; the filter instead preserves the underlying floor height.
 
+## Chapel coffin shadow-casting test
+
+The authored chapel coffin has bit 0 of node byte `+0x215` cleared, while the
+stand's bit is set. This was also observed in the read-only live capture. The
+renderer checks that bit in `shadow_prepare_object` (0x00456ef0) and
+`shadow_slot_update` (0x00457290); a cleared bit prevents generation of the coffin
+shadow. Enabling it does not require registering a separate caster object.
+
+Version 0.1.4 sets this one bit on the same chapel coffin assembly recognized by
+the receiver filter, when it is visited during height-only room-grid preparation.
+It preserves all other bits, object geometry and navigation masks. Repeated fills
+leave the flag set without further changes. Other coffins, including coffin lids
+without the chapel table child, retain their authored casting flags. The renderer
+then performs its ordinary projector/frustum checks and shadow generation.
+
+This is an experimental casting change requested after the receiver fix was
+confirmed in-game. Check the coffin's floor shadow from several chapel camera
+positions, the existing table shadow, and whether the steep receiver wedge stays
+absent. Restarting with shadowfix disabled restores the authored caster setting.
+No on-disk scene asset is modified.
+
 ## Validation and remaining work
 
 `test_shadowfix` installs the actual detour with MinHook over independent fixture
@@ -149,11 +174,14 @@ invalid stand relationships, already excluded children, and cyclic sibling lists
 Failure of the second hook registration is propagated for loader rollback. It does not
 execute game code or prove an improvement in the crypt.
 
-The 0.1.3 MSVC x86 Release run passed all 43 CTest cases and five Python tooling
+The 0.1.4 MSVC x86 Release run passed all 43 CTest cases and five Python tooling
 tests, including the native receiver-filter regression. Repository checks and
 `git diff --check` passed. The filter also matches exactly the three offending
-decorations in the read-only chapel capture. In-game visual confirmation of this
-new filter remains pending.
+decorations in the read-only chapel capture. The user confirmed that version
+0.1.3 fixes the chapel receiver artifact in-game. Version 0.1.4 adds native-hook
+regressions for enabling only the matched coffin's caster bit, preservation of
+all other object bytes, repeated fills, and unchanged casting flags for other
+names, hierarchies and grid types. Its visible casting result is pending.
 The regression checks activation from the installed manifest default, explicit
 loader-INI overrides, and an unset legacy environment variable.
 The user tested the installed 0.1.1 build in-game and reported that it works.
