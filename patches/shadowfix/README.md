@@ -1,54 +1,97 @@
-# Room shadow grid fix
+# Room shadow grid experiment
 
 Rooms without terrain receive projected shadows on a separate height grid with
-32 points per side. A crypt can have a 128-point walking grid, so one shadow cell
-spans roughly four walking cells. The receiver rejects a triangle when its corner
-heights differ by more than `trunc(25 / vertical_step)`, preventing projection onto
-walls. With coarse sampling, a pillar base, stair or raised tile can therefore
-remove a large straight-edged patch of otherwise valid floor shadow. The fixed
-32-point size appears to be a performance choice, rather than a corrupted value.
+32 points per side. In the crypt, the walking grid has 128 points per side, so a
+shadow cell spans roughly four walking cells. The receiver rejects triangles
+whose corner heights differ by more than `trunc(25 / vertical_step)` to avoid
+walls. Coarse sampling can therefore discard a large patch of floor near a
+pillar base, stair or raised tile. The user confirmed the opt-in build works in the game. A documented screenshot
+pair would still help quantify the visual change.
 
-`shadowfix` hooks `shadow_init` and forwards every argument except the final grid
-side, which becomes 128. The original engine then creates and reuses the room
-shadow grid as usual, including its original height sampling, ownership, teardown,
-and scene transitions. It does not share the walking grid or resize per room.
-The receiver's wall-rejection rule, shadow texture resolution, terrain shadows,
-and navigation remain unchanged.
+## Opt-in launch
+
+Install shadowfix 0.1.1 and its matching loader build table, then run
+`e1400patch/better-shadows.cmd`. It selects the German executable in the parent
+game directory; alternatively pass the executable's full path as the first
+argument. The script sets `E1400_BETTER_SHADOWS=1` for that launch only and invokes
+the patch launcher. Normal starts without that variable install no shadow hook.
+If you previously disabled the module in `e1400patch.ini`, enable `shadowfix`
+there first: the loader must discover the module to check its opt-in variable.
+
+The manifest makes the module available (`enabled=1`), but its effect is **off by
+default**. Only the exact environment value `1` enables it; no persistent
+configuration is changed by the script. Existing environment variables are
+restored when the script ends. The launcher propagates its exit code.
+
+## Behavior and diagnostics
+
+The hook calls the original `shadow_init` with all seven arguments unchanged.
+After initialization completes, it writes 128 to the engine's stored room grid
+side. Reinitialization repeats this sequence. The engine retains its original
+allocation, sampling, scene-switch, ownership and teardown behavior. This is a
+fixed 128-point receiver, not a shared walking-grid object or a per-room resize.
+
+Look in `e1400patch/logs/e1400patch.log` for:
+
+- `inactive: set E1400_BETTER_SHADOWS=1 before launching to enable`: normal opt-out.
+- `opt-in active; installing shadow_init hook (room grid side 128)`: hook requested.
+- `shadow_init completed: room grid side 32 -> 128 (requested 128)`: the callback
+  actually ran and the stored side was read back as 128 after the write.
+
+The generic loader message `applied to game` alone does not establish that the
+shadow callback ran or that the image improved. If the completion line is absent,
+check the identified game build, symbol compatibility, patch enablement and use
+of the patch launcher before comparing shadows.
 
 ## Interface knowledge
 
 Supported build: German Gold 2.06, `game-de-2.06`.
 
-`shadow_init` at VA `0x00456750` is cdecl, returning void. Its seven stack arguments
-are four 32-bit setup values, a byte option, a char alpha option, and the 32-bit
-room receiver side. Engine setup at `0x00439020` passes 32 for the last argument;
-initialization stores it at `0x006b89b0`. Room loading (`0x00448360`) and scene
-switching (`0x004432d0`) use that value when creating height-only receiver grids.
-Subsequent refills retain the allocation. Only those two creation sites read the
-stored side in the reviewed build.
+| Interface | VA | Contract |
+|---|---|---|
+| `shadow_init` | `0x00456750` | cdecl, void; four 32-bit setup arguments, a byte option, a char alpha option, and a 32-bit room grid side |
+| `shadow_grid_store` | `0x00456784` | `shadow_init + 0x34`; verified absolute store, relocated data address operand at +1 |
+| Stored side | `0x006b89b0` | writable 32-bit engine state, consumed by room-grid creation |
 
-These are behavior/interface notes only. The wrapper is original code; no original
-instructions or game data are included. The build-table signature was generated
-with `tools/build_table.py` against the matching executable using a temporary
-interface-only catalog of reviewed names and addresses.
+Setup pushes 32 at `0x004391e8`; the immediate operand at `0x004391e9` is a signed
+byte, so replacing it with 0x80 would pass -128. A one-byte operand edit can pass
+64, but cannot pass positive 128. This limit does not apply to a C hook's 32-bit
+argument: version 0.1.0 already passed 128 that way. Its unchanged visual result
+has not yet been traced to a definite activation or rendering cause. Version
+0.1.1 uses an explicit post-initialization write and adds activation evidence.
 
-## Validation
+The stored side is written by initialization and read when creating room receivers
+in `ed3_load_scene` (`0x00448360`) and `scene_switch` (`0x004432d0`, read at
+`0x004436fc`). The reviewed cross-references show no other direct readers.
+Shadow drawing consumes the created grid's dimensions, height data and steps;
+its height-discontinuity rejection is unchanged. Terrain receivers and walking
+grids are not resized. Runtime side effects still require in-game checks.
 
-`test_shadowfix` exercises the actual module entry point and installed detour with
-a synthetic original callback. It checks the 32-to-128 argument change, forwarding
-of the other six arguments, repeated initialization, rejection of unsupported
-API/target inputs, and propagation of hook-registration errors. It uses no game
-files or recordings.
+These are behavior/interface notes only. The wrapper is original code and
+contains no original instructions or game data. Build-table signatures were
+regenerated with `tools/build_table.py` against the matching executable using an
+interface-only temporary catalog of reviewed names and addresses.
 
-Validation: the MSVC x86 `scripts/build.ps1 -Test` run passed all 43 CTest
-cases and five Python tooling tests. The repository check and `git diff --check`
-passed in the source checkout.
+## Validation and remaining work
 
-In-game visual and performance verification remains pending. With the patch
-disabled and enabled, compare the same crypt view near pillars, stairs and raised
-floor tiles, then visit other rooms and return outdoors. Check for smaller missing
-shadow regions, intact wall rejection, unchanged terrain shadows, and stable frame
-time and memory across repeated transitions.
+`test_shadowfix` installs the actual detour with MinHook over independent fixture
+code. It checks forwarding of all original arguments, the post-call 32-to-128
+stored-state change and log, repeated initialization, opt-out transparency,
+invalid/missing symbol handling, and hook-registration failures. It does not
+execute game code or prove an improvement in the crypt.
 
-Height samples increase from 1,024 to 16,384, so sampling and receiver work can
-increase. Finer sampling cannot guarantee elimination of every shadow artifact.
+The MSVC x86 `scripts/build.ps1 -Test` run passed all 43 CTest cases and five
+Python tooling tests. Repository checks and `git diff --check` passed locally.
+The user tested the installed 0.1.1 build in-game and reported that it works.
+No screenshot pair or performance measurements were supplied.
+
+Compare the same crypt camera with the ordinary launcher and the opt-in script.
+Save a screenshot pair and the completion log line. Check pillars, stairs and
+raised tiles, move between rooms and return outdoors, and compare frame time and
+memory across repeated transitions. Finer cells can change which triangles the
+height rule rejects; broader scene coverage and repeatable comparisons remain useful.
+
+A full 128-point grid has 16 times the samples of a 32-point grid. The maximum
+full-grid floor cell/triangle count grows by roughly 16.8 times (127 squared
+versus 31 squared); actual per-shadow work depends on its covered region. The
+performance cost has not been measured. Shadow texture resolution is unchanged.
