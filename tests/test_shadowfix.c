@@ -3,6 +3,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include "MinHook.h"
+#include "e1400core.h"
 #include "../patches/shadowfix/shadowfix.c"
 
 static int failures, hooks, calls, hook_result, missing_symbol, completion_logs;
@@ -48,14 +49,24 @@ static int capture(const E1400PatchApi *api, E1400Target target, const char *nam
     return 0;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     E1400PatchApi api = {0};
     ShadowInit volatile invoke = original; /* Force a real call through the patched entry. */
     LONG *slot = (LONG *)&stored_side;
-    const char *disabled[] = {NULL, "0", "true", "10", ""};
-    char previous[32768];
-    DWORD previous_length = GetEnvironmentVariableA(SHADOWFIX_ENV, previous, sizeof(previous));
+    E1400Manifest manifest;
+    char temp_dir[MAX_PATH], config[MAX_PATH];
+    if (argc != 2) return 2;
+    CHECK(!e1400_manifest_load(&manifest, argv[1]));
+    CHECK(manifest.enabled_default == 1);
+    CHECK(GetTempPathA(sizeof(temp_dir), temp_dir));
+    CHECK(GetTempFileNameA(temp_dir, "sfx", 0, config));
+    CHECK(e1400_manifest_enabled(&manifest, config));
+    CHECK(!e1400_ini_set(config, "patches", "shadowfix", "1"));
+    CHECK(e1400_manifest_enabled(&manifest, config));
+    /* Installing the module is sufficient; ordinary manager Play has no special environment. */
+    SetEnvironmentVariableA("E1400_BETTER_SHADOWS", NULL);
+    CHECK(GetEnvironmentVariableA("E1400_BETTER_SHADOWS", temp_dir, sizeof(temp_dir)) == 0);
     memcpy(store_site + 1, &slot, sizeof(slot));
     hook_target = (void *)original;
     api.api_version = 2; api.struct_size = sizeof(api); api.hook = capture;
@@ -71,13 +82,9 @@ int main(void)
     api.hook = capture; api.symbol = NULL;
     CHECK(e1400_patch_apply(&api, E1400_TARGET_GAME) != 0);
     api.symbol = symbol;
-    for (unsigned i = 0; i < sizeof(disabled) / sizeof(disabled[0]); ++i) {
-        SetEnvironmentVariableA(SHADOWFIX_ENV, disabled[i]);
-        CHECK(e1400_patch_apply(&api, E1400_TARGET_GAME) == 0 && hooks == 0);
-        invoke(64, 128, 256, 32, 0xa5, 1, 32);
-        CHECK(stored_side == 32);
-    }
-    SetEnvironmentVariableA(SHADOWFIX_ENV, "1");
+    CHECK(hooks == 0);
+    invoke(64, 128, 256, 32, 0xa5, 1, 32);
+    CHECK(stored_side == 32);
     missing_symbol = 1;
     CHECK(e1400_patch_apply(&api, E1400_TARGET_GAME) == E1400_ERROR_SYMBOL);
     missing_symbol = 0;
@@ -97,10 +104,12 @@ int main(void)
     CHECK(stored_side == 128 && completion_logs == 2);
     /* Both room loading and scene switching consume this same stored side. */
     CHECK((size_t)stored_side * stored_side == 16384);
+    CHECK(!e1400_ini_set(config, "patches", "shadowfix", "0"));
+    CHECK(!e1400_manifest_enabled(&manifest, config));
     CHECK(MH_DisableHook(hook_target) == MH_OK);
     CHECK(MH_Uninitialize() == MH_OK);
     invoke(64, 128, 256, 32, 0xa5, 1, 32);
     CHECK(stored_side == 32);
-    SetEnvironmentVariableA(SHADOWFIX_ENV, previous_length ? previous : NULL);
+    CHECK(DeleteFileA(config));
     return failures ? 1 : 0;
 }

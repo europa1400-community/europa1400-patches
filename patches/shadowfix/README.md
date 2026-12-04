@@ -8,20 +8,24 @@ walls. Coarse sampling can therefore discard a large patch of floor near a
 pillar base, stair or raised tile. The user confirmed the opt-in build works in the game. A documented screenshot
 pair would still help quantify the visual change.
 
-## Opt-in launch
+## Patch manager
 
-Install shadowfix 0.1.1 and its matching loader build table, then run
-`e1400patch/better-shadows.cmd`. It selects the German executable in the parent
-game directory; alternatively pass the executable's full path as the first
-argument. The script sets `E1400_BETTER_SHADOWS=1` for that launch only and invokes
-the patch launcher. Normal starts without that variable install no shadow hook.
-If you previously disabled the module in `e1400patch.ini`, enable `shadowfix`
-there first: the loader must discover the module to check its opt-in variable.
+Install shadowfix 0.1.2 and its matching loader build table, then launch with the
+patch manager's ordinary **Play** button. Installing the module is the opt-in:
+its manifest uses `enabled=1`, like other installed patches. Removing it through
+the manager restores the original room shadow resolution on the next launch.
 
-The manifest makes the module available (`enabled=1`), but its effect is **off by
-default**. Only the exact environment value `1` enables it; no persistent
-configuration is changed by the script. Existing environment variables are
-restored when the script ends. The launcher propagates its exit code.
+No environment variable or standalone script is required. Version 0.1.1's extra
+environment gate prevented a normal manager launch from activating the patch;
+0.1.2 removes it while retaining the same post-initialization write. An old
+`better-shadows.cmd` can be deleted after upgrading.
+
+For manual control, set `shadowfix=0` or `shadowfix=1` under `[patches]` in
+`e1400patch/e1400patch.ini` and restart the game. A previous explicit `shadowfix=0`
+setting still overrides the manifest default. The current manager installs and
+removes modules; it does not provide a separate loader-INI enable toggle.
+A normal game shortcut still bypasses all executable patches, as with other
+game-target modules. Use manager Play or the regular patch launcher.
 
 ## Behavior and diagnostics
 
@@ -33,8 +37,8 @@ fixed 128-point receiver, not a shared walking-grid object or a per-room resize.
 
 Look in `e1400patch/logs/e1400patch.log` for:
 
-- `inactive: set E1400_BETTER_SHADOWS=1 before launching to enable`: normal opt-out.
-- `opt-in active; installing shadow_init hook (room grid side 128)`: hook requested.
+- `enabled by patch configuration; installing shadow_init hook (room grid side 128)`:
+  the installed module was enabled through the normal patch configuration.
 - `shadow_init completed: room grid side 32 -> 128 (requested 128)`: the callback
   actually ran and the stored side was read back as 128 after the write.
 
@@ -76,16 +80,19 @@ interface-only temporary catalog of reviewed names and addresses.
 
 `test_shadowfix` installs the actual detour with MinHook over independent fixture
 code. It checks forwarding of all original arguments, the post-call 32-to-128
-stored-state change and log, repeated initialization, opt-out transparency,
+stored-state change and log, repeated initialization, normal manifest/config
+enablement and activation with no environment variable,
 invalid/missing symbol handling, and hook-registration failures. It does not
 execute game code or prove an improvement in the crypt.
 
-The MSVC x86 `scripts/build.ps1 -Test` run passed all 43 CTest cases and five
-Python tooling tests. Repository checks and `git diff --check` passed locally.
+The 0.1.2 MSVC x86 run passed all 43 CTest cases and five Python tooling tests.
+The regression checks activation from the installed manifest default, explicit
+loader-INI overrides, and an unset legacy environment variable.
 The user tested the installed 0.1.1 build in-game and reported that it works.
 No screenshot pair or performance measurements were supplied.
 
-Compare the same crypt camera with the ordinary launcher and the opt-in script.
+Compare the same crypt camera with shadowfix installed and removed, or with a
+manual loader-INI override, fully restarting the game each time.
 Save a screenshot pair and the completion log line. Check pillars, stairs and
 raised tiles, move between rooms and return outdoors, and compare frame time and
 memory across repeated transitions. Finer cells can change which triangles the

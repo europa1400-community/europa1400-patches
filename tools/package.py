@@ -104,13 +104,12 @@ def main() -> int:
             patch = info["patch"]
             patch_id, patch_version = patch.get("id"), patch.get("version", "0.0.0")
 
-            def fill_patch(archive, d=directory, k=kind_dir, i=patch_id):
-                add_tree(archive, d, f"{k}/{i}")
-                if i == "shadowfix":
-                    archive.write(ROOT / "patches/shadowfix/better-shadows.cmd", "e1400patch/better-shadows.cmd")
-                    archive.write(ROOT / "patches/shadowfix/README.md", "patches/shadowfix/README.md")
-
-            written += write_zip(out, patch_id, patch_version, fill_patch)
+            written += write_zip(
+                out,
+                patch_id,
+                patch_version,
+                lambda archive, d=directory, k=kind_dir, i=patch_id: add_tree(archive, d, f"{k}/{i}"),
+            )
             release["packages"].append(
                 {
                     "id": patch_id,

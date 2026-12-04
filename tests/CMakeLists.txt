@@ -1,7 +1,7 @@
 add_executable(test_shadowfix test_shadowfix.c)
 target_include_directories(test_shadowfix PRIVATE "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(test_shadowfix PRIVATE minhook)
-add_test(NAME shadowfix COMMAND test_shadowfix)
+target_link_libraries(test_shadowfix PRIVATE minhook e1400patch_core)
+add_test(NAME shadowfix COMMAND test_shadowfix "${PROJECT_SOURCE_DIR}/patches/shadowfix")
 
 # Tests without game files (they also run in CI).
 add_executable(test_fadefix test_fadefix.c ../patches/fadefix/fadefix.c)
