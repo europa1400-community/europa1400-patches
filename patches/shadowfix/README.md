@@ -5,12 +5,13 @@ Rooms without terrain receive projected shadows on a separate height grid with
 shadow cell spans roughly four walking cells. The receiver rejects triangles
 whose corner heights differ by more than `trunc(25 / vertical_step)` to avoid
 walls. Coarse sampling can therefore discard a large patch of floor near a
-pillar base, stair or raised tile. The user confirmed the opt-in build works in the game. A documented screenshot
-pair would still help quantify the visual change.
+pillar base, stair or raised tile. The user confirmed the finer grid improves
+shadows in-game. Version 0.1.3 also filters the chapel coffin decorations out of
+receiver sampling to address the separate steep-triangle artifact below.
 
 ## Patch manager
 
-Install shadowfix 0.1.2 and its matching loader build table, then launch with the
+Install shadowfix 0.1.3 and its matching loader build table, then launch with the
 patch manager's ordinary **Play** button. Installing the module is the opt-in:
 its manifest uses `enabled=1`, like other installed patches. Removing it through
 the manager restores the original room shadow resolution on the next launch.
@@ -35,12 +36,21 @@ side. Reinitialization repeats this sequence. The engine retains its original
 allocation, sampling, scene-switch, ownership and teardown behavior. This is a
 fixed 128-point receiver, not a shared walking-grid object or a per-room resize.
 
+A second hook wraps the per-object grid sampler. On height-only mode-1 grids,
+it excludes the skull and bone children of the chapel coffin-on-table assembly
+from receiver heights. The engine samples the floor beneath them normally.
+Other objects and grids go through the original callback. The filter does not
+change object flags, meshes, hierarchy, navigation or shadow-caster behavior.
+
 Look in `e1400patch/logs/e1400patch.log` for:
 
 - `enabled by patch configuration; installing shadow_init hook (room grid side 128)`:
   the installed module was enabled through the normal patch configuration.
 - `shadow_init completed: room grid side 32 -> 128 (requested 128)`: the callback
   actually ran and the stored side was read back as 128 after the write.
+- `chapel receiver filter active: excluding coffin skull/bones from height sampling`:
+  the chapel assembly was found and its decorative receiver samples were skipped.
+  This is logged once per process, when the first matching node is encountered.
 
 The generic loader message `applied to game` alone does not establish that the
 shadow callback ran or that the image improved. If the completion line is absent,
@@ -55,6 +65,7 @@ Supported build: German Gold 2.06, `game-de-2.06`.
 |---|---|---|
 | `shadow_init` | `0x00456750` | cdecl, void; four 32-bit setup arguments, a byte option, a char alpha option, and a 32-bit room grid side |
 | `shadow_grid_store` | `0x00456784` | `shadow_init + 0x34`; verified absolute store, relocated data address operand at +1 |
+| `nav_grid_add_object` | `0x0045a9d0` | cdecl, `(node, grid)`, integer traversal result; returning 1 continues the walk |
 | Stored side | `0x006b89b0` | writable 32-bit engine state, consumed by room-grid creation |
 
 Setup pushes 32 at `0x004391e8`; the immediate operand at `0x004391e9` is a signed
@@ -76,20 +87,78 @@ contains no original instructions or game data. Build-table signatures were
 regenerated with `tools/build_table.py` against the matching executable using an
 interface-only temporary catalog of reviewed names and addresses.
 
+## Chapel coffin receiver fix
+
+The graveyard chapel's coffin stand had a separate shadow artifact after
+refining the grid. The patched/unpatched screenshots show a steep dark wedge
+under the coffin. A read-only live capture on 2026-12-04 confirmed the chapel
+scene and an active 128-point receiver.
+
+The scene's `ub_SARG_DECKEL` and `ub_TISCH2_STEINMETZ` nodes have both low exclusion
+bits set in their navigation masks. Their child `ub_TOTENSCHAEDEL` and two
+`ub_KNOCHEN` nodes do not. This is present in the authored scene and the live
+objects. `scene_walk_with_context` (0x004379a0) still visits the children;
+`nav_grid_add_object` (0x0045a9d0) evaluates each node's own mask against grid mode
+1. Thus the coffin and stand do not supply receiver heights, while the skull and
+bones do. The height-only span writer (0x00455f60) retains the highest eligible
+height, so these props create raised islands over the floor. A single-height
+field cannot also represent the floor beneath them at the same sample.
+
+Concrete live evidence: grid sample (58, 64) quantizes a skull surface at about
+24.624 scene units to a stored height of about 24.575. Neighboring floor samples
+are about -0.404. Grid spacing is about 4.742 by 2.890 units, and the vertical
+height-byte step is about 0.892111. The second triangle of cell (57, 63) has a
+height-byte range of 28, exactly the allowed `trunc(25 / 0.892111)` limit. Its
+world-height rise is about 24.979 units, and its normal implies a slope about
+84.36 degrees from horizontal. The original receiver therefore accepts an
+almost vertical triangle. Its usual 1.5-unit lift applies equally to all corners.
+
+The renderer's rejection limit is an absolute height difference, not a slope
+limit. Refining horizontal spacing does not reduce that allowed rise. This
+explains why the resolution patch fixes coarse missing regions while leaving
+this local wedge possible. The likely asset oversight is inconsistent receiver
+exclusion on the decorative children; the authors' intent is not known.
+
+Version 0.1.3 excludes those decorative receiver samples before rasterization,
+leaving the floor samples intact. It recognizes only mesh nodes named exactly
+`ub_TOTENSCHAEDEL` or `ub_KNOCHEN` with a direct `ub_SARG_DECKEL` parent that is
+excluded from both grid modes. That parent must also have a direct mesh child
+named `ub_TISCH2_STEINMETZ`, identifying the chapel's coffin-on-table assembly.
+The sibling scan is bounded to 32 nodes and passes unexpected hierarchies through.
+
+Only height-only grids with mode 1, an allocated height buffer and no navigation
+entries are filtered. The callback returns success for the matched decorations,
+so scene traversal continues. Their drawing/caster flags remain untouched.
+Standalone bones/skulls, other coffins, navigation grids and other receiver
+objects retain the original behavior. The match does not require the scene's
+filename: initial scene loading fills the receiver before assigning that name.
+Merely rejecting the steep triangles would leave holes where floor should receive
+the shadow; the filter instead preserves the underlying floor height.
+
 ## Validation and remaining work
 
 `test_shadowfix` installs the actual detour with MinHook over independent fixture
 code. It checks forwarding of all original arguments, the post-call 32-to-128
 stored-state change and log, repeated initialization, normal manifest/config
 enablement and activation with no environment variable,
-invalid/missing symbol handling, and hook-registration failures. It does not
+invalid/missing symbol handling, and hook-registration failures. The receiver
+regression installs the second native hook, checks that the three chapel
+decorations retain the floor sample, verifies unchanged object/caster bytes, and
+exercises walking grids, grids with entries, unrelated names/parents, absent or
+invalid stand relationships, already excluded children, and cyclic sibling lists.
+Failure of the second hook registration is propagated for loader rollback. It does not
 execute game code or prove an improvement in the crypt.
 
-The 0.1.2 MSVC x86 run passed all 43 CTest cases and five Python tooling tests.
+The 0.1.3 MSVC x86 Release run passed all 43 CTest cases and five Python tooling
+tests, including the native receiver-filter regression. Repository checks and
+`git diff --check` passed. The filter also matches exactly the three offending
+decorations in the read-only chapel capture. In-game visual confirmation of this
+new filter remains pending.
 The regression checks activation from the installed manifest default, explicit
 loader-INI overrides, and an unset legacy environment variable.
 The user tested the installed 0.1.1 build in-game and reported that it works.
-No screenshot pair or performance measurements were supplied.
+The user later supplied patched/unpatched chapel screenshots; their remaining
+coffin artifact is diagnosed above. Performance measurements remain outstanding.
 
 Compare the same crypt camera with shadowfix installed and removed, or with a
 manual loader-INI override, fully restarting the game each time.

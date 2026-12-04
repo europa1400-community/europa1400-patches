@@ -35,3 +35,6 @@ mf_scripted_death=HE_KILL_PLAYER_finish+0x135
 shadow_init
 # Verified store of the final argument at VA 0x00456784 (absolute operand +1).
 shadow_grid_store=shadow_init+0x34
+
+# Per-object grid sampler: filter only the chapel coffin receiver decorations.
+nav_grid_add_object

@@ -5,9 +5,69 @@
 
 typedef void (__cdecl *ShadowInit)(uint32_t, uint32_t, uint32_t, uint32_t,
                                   uint8_t, char, int32_t);
+typedef int (__cdecl *AddObject)(void *, void *);
 static ShadowInit g_init;
+static AddObject g_add_object;
 static volatile LONG *g_grid_side;
 static const E1400PatchApi *g_api;
+static int g_filter_logged;
+
+static void *pointer_at(const void *object, size_t offset)
+{
+    void *value;
+    memcpy(&value, (const unsigned char *)object + offset, sizeof(value));
+    return value;
+}
+
+static int32_t integer_at(const void *object, size_t offset)
+{
+    int32_t value;
+    memcpy(&value, (const unsigned char *)object + offset, sizeof(value));
+    return value;
+}
+
+static int named(const void *node, const char *name)
+{
+    return node && !_strnicmp((const char *)node, name, 64);
+}
+
+static int chapel_receiver_decoration(const void *node, const void *grid)
+{
+    const void *parent, *child;
+    const unsigned char *bytes = (const unsigned char *)node;
+    if (!node || !grid || integer_at(grid, 0x30) != 1 ||
+        pointer_at(grid, 0x24) || !pointer_at(grid, 0x28)) return 0;
+    if (integer_at(node, 0x218) != 4 || (bytes[0x216] & 3) ||
+        (!named(node, "ub_TOTENSCHAEDEL") && !named(node, "ub_KNOCHEN"))) return 0;
+    parent = pointer_at(node, 0x1fc);
+    if (!named(parent, "ub_SARG_DECKEL") || integer_at(parent, 0x218) != 4 ||
+        (((const unsigned char *)parent)[0x216] & 3) != 3) return 0;
+
+    /* Identify the chapel's coffin-on-table assembly before the loader has
+     * assigned the scene filename. Other skulls, bones and coffins pass through.
+     * A bounded sibling scan fails open on an unexpected hierarchy. */
+    child = pointer_at(parent, 0x200);
+    for (unsigned i = 0; child && i < 32; ++i) {
+        if (pointer_at(child, 0x1fc) != parent) break;
+        if (integer_at(child, 0x218) == 4 && named(child, "ub_TISCH2_STEINMETZ")) return 1;
+        child = pointer_at(child, 0x1f4);
+    }
+    return 0;
+}
+
+static int __cdecl add_receiver_object(void *node, void *grid)
+{
+    if (chapel_receiver_decoration(node, grid)) {
+        if (!g_filter_logged && g_api->log) {
+            g_api->log(g_api, "chapel receiver filter active: excluding coffin skull/bones from height sampling");
+            g_filter_logged = 1;
+        }
+        /* Success continues the engine's scene traversal. No object flags or
+         * geometry are changed, so the decorations keep casting shadows. */
+        return 1;
+    }
+    return g_add_object(node, grid);
+}
 
 static void __cdecl init_shadows(uint32_t texture_size, uint32_t texture_max,
                                 uint32_t capacity, uint32_t batch_size,
@@ -26,6 +86,7 @@ static void __cdecl init_shadows(uint32_t texture_size, uint32_t texture_max,
 E1400_PATCH_EXPORT int __cdecl e1400_patch_apply(const E1400PatchApi *api, E1400Target target)
 {
     const unsigned char *site;
+    int result;
     if (!api || target != E1400_TARGET_GAME || api->api_version < 2 ||
         api->struct_size < E1400_PATCH_API_V1_SIZE || !api->hook || !api->symbol)
         return E1400_ERROR_ARGUMENT;
@@ -37,5 +98,7 @@ E1400_PATCH_EXPORT int __cdecl e1400_patch_apply(const E1400PatchApi *api, E1400
     if (!g_grid_side) return E1400_ERROR_SYMBOL;
     g_api = api;
     if (api->log) api->log(api, "enabled by patch configuration; installing shadow_init hook (room grid side 128)");
-    return api->hook(api, target, "shadow_init", (void *)init_shadows, (void **)&g_init);
+    result = api->hook(api, target, "shadow_init", (void *)init_shadows, (void **)&g_init);
+    if (result) return result;
+    return api->hook(api, target, "nav_grid_add_object", (void *)add_receiver_object, (void **)&g_add_object);
 }
