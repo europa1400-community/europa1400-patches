@@ -30,3 +30,11 @@ mf_serious_injury=accident_result+0x258
 mf_creature_injury=accident_result+0x2a5
 mf_worker_injury=accident_result+0x2f0
 mf_scripted_death=HE_KILL_PLAYER_finish+0x135
+
+# Reviewed allocfix interfaces and patch sites.
+allocation_registry_capacity=allocator_registry_startup+0x1d
+
+# Reviewed routefix interfaces and patch sites.
+route_add_call=route_window+0x26a
+route_node_append
+route_add_cleanup

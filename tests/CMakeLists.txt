@@ -97,3 +97,7 @@ add_test(NAME messagefilter_wheel COMMAND test_messagefilter)
 add_executable(test_messagefilter_notifications test_messagefilter_notifications.c)
 target_include_directories(test_messagefilter_notifications PRIVATE "${PROJECT_SOURCE_DIR}/include")
 add_test(NAME messagefilter_notifications COMMAND test_messagefilter_notifications)
+
+add_executable(test_crash_patches test_crash_patches.c)
+target_include_directories(test_crash_patches PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME crash_patches COMMAND test_crash_patches)
