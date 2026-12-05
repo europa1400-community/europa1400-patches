@@ -74,3 +74,9 @@ colour_gamma_3=gamma_dialog+0x20d
 colour_gamma_4=gamma_dialog+0x253
 colour_gamma_5=gamma_dialog+0x273
 colour_gamma_6=gamma_dialog+0x296
+
+# Reviewed uitextfix interfaces and patch sites.
+town_warning_select=town_report+0x127
+production_missing_picked=production_rows+0x400
+sabotage_receipt_owner=sabotage_dialog+0x1eb
+production_selected_row_operand=production_rows+0x359
