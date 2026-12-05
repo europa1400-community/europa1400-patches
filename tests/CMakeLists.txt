@@ -101,3 +101,7 @@ add_test(NAME messagefilter_notifications COMMAND test_messagefilter_notificatio
 add_executable(test_crash_patches test_crash_patches.c)
 target_include_directories(test_crash_patches PRIVATE "${PROJECT_SOURCE_DIR}/include")
 add_test(NAME crash_patches COMMAND test_crash_patches)
+
+add_executable(test_residencefix test_residencefix.c)
+target_include_directories(test_residencefix PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME residencefix COMMAND test_residencefix)

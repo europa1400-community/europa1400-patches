@@ -38,3 +38,8 @@ allocation_registry_capacity=allocator_registry_startup+0x1d
 route_add_call=route_window+0x26a
 route_node_append
 route_add_cleanup
+
+# Reviewed residencefix interfaces and patch sites.
+residence_same_owner=building_transfer+0x48
+residence_choose_home=building_transfer+0xeb
+residence_finish_choice=HE_GEBAEUDE_BAUEN_finish+0xe5c
