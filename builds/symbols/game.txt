@@ -30,3 +30,56 @@ mf_serious_injury=accident_result+0x258
 mf_creature_injury=accident_result+0x2a5
 mf_worker_injury=accident_result+0x2f0
 mf_scripted_death=HE_KILL_PLAYER_finish+0x135
+
+# Reviewed allocfix interfaces and patch sites.
+allocation_registry_capacity=allocator_registry_startup+0x1d
+
+# Reviewed routefix interfaces and patch sites.
+route_add_call=route_window+0x26a
+route_node_append
+route_add_cleanup
+
+# Reviewed residencefix interfaces and patch sites.
+residence_same_owner=building_transfer+0x48
+residence_choose_home=building_transfer+0xeb
+residence_finish_choice=HE_GEBAEUDE_BAUEN_finish+0xe5c
+
+# Reviewed settlementdisplay interfaces and patch sites.
+ransom_display_share=fight_offer_dialog+0x4e0
+ransom_ninety_percent
+divorce_display_adjustment=divorce_dialog+0x1bd
+
+# Reviewed rulerfavour interfaces and patch sites.
+ruler_favour_init=ruler_create+0x62
+ruler_favour_stores=ruler_create+0x77
+game_random_mod
+
+# Reviewed optionsfix interfaces and patch sites.
+sound_cancel_apply=sound_options+0x36b
+colour_ini_1=options_gfx_write_ini+0x22b
+colour_ini_2=options_gfx_write_ini+0x262
+colour_ini_3=options_gfx_write_ini+0x299
+colour_ini_4=options_gfx_write_ini+0x2d0
+colour_ini_5=options_gfx_write_ini+0x307
+colour_ini_6=options_gfx_write_ini+0x33e
+colour_ini_7=options_gfx_write_ini+0x375
+colour_ini_8=options_gfx_write_ini+0x3ac
+colour_ini_9=options_gfx_write_ini+0x3e3
+colour_ini_10=options_gfx_write_ini+0x41a
+colour_ini_11=options_gfx_write_ini+0x451
+colour_ini_12=options_gfx_write_ini+0x488
+colour_gamma_1=gamma_dialog+0x194
+colour_gamma_2=gamma_dialog+0x1cc
+colour_gamma_3=gamma_dialog+0x20d
+colour_gamma_4=gamma_dialog+0x253
+colour_gamma_5=gamma_dialog+0x273
+colour_gamma_6=gamma_dialog+0x296
+
+# Reviewed uitextfix interfaces and patch sites.
+town_warning_select=town_report+0x127
+production_missing_picked=production_rows+0x400
+sabotage_receipt_owner=sabotage_dialog+0x1eb
+production_selected_row_operand=production_rows+0x359
+
+# Reviewed gravefix interfaces and patch sites.
+grave_compost_filter=cemetery_grave_to_tend+0x27
