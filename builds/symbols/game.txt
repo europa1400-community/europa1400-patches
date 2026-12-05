@@ -48,3 +48,8 @@ residence_finish_choice=HE_GEBAEUDE_BAUEN_finish+0xe5c
 ransom_display_share=fight_offer_dialog+0x4e0
 ransom_ninety_percent
 divorce_display_adjustment=divorce_dialog+0x1bd
+
+# Reviewed rulerfavour interfaces and patch sites.
+ruler_favour_init=ruler_create+0x62
+ruler_favour_stores=ruler_create+0x77
+game_random_mod
