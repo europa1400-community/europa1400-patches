@@ -53,3 +53,24 @@ divorce_display_adjustment=divorce_dialog+0x1bd
 ruler_favour_init=ruler_create+0x62
 ruler_favour_stores=ruler_create+0x77
 game_random_mod
+
+# Reviewed optionsfix interfaces and patch sites.
+sound_cancel_apply=sound_options+0x36b
+colour_ini_1=options_gfx_write_ini+0x22b
+colour_ini_2=options_gfx_write_ini+0x262
+colour_ini_3=options_gfx_write_ini+0x299
+colour_ini_4=options_gfx_write_ini+0x2d0
+colour_ini_5=options_gfx_write_ini+0x307
+colour_ini_6=options_gfx_write_ini+0x33e
+colour_ini_7=options_gfx_write_ini+0x375
+colour_ini_8=options_gfx_write_ini+0x3ac
+colour_ini_9=options_gfx_write_ini+0x3e3
+colour_ini_10=options_gfx_write_ini+0x41a
+colour_ini_11=options_gfx_write_ini+0x451
+colour_ini_12=options_gfx_write_ini+0x488
+colour_gamma_1=gamma_dialog+0x194
+colour_gamma_2=gamma_dialog+0x1cc
+colour_gamma_3=gamma_dialog+0x20d
+colour_gamma_4=gamma_dialog+0x253
+colour_gamma_5=gamma_dialog+0x273
+colour_gamma_6=gamma_dialog+0x296
