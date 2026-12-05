@@ -80,3 +80,6 @@ town_warning_select=town_report+0x127
 production_missing_picked=production_rows+0x400
 sabotage_receipt_owner=sabotage_dialog+0x1eb
 production_selected_row_operand=production_rows+0x359
+
+# Reviewed gravefix interfaces and patch sites.
+grave_compost_filter=cemetery_grave_to_tend+0x27

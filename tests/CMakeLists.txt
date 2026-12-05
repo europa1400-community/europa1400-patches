@@ -109,3 +109,7 @@ add_test(NAME residencefix COMMAND test_residencefix)
 add_executable(test_quirk_fixes test_quirk_fixes.c)
 target_include_directories(test_quirk_fixes PRIVATE "${PROJECT_SOURCE_DIR}/include")
 add_test(NAME quirk_fixes COMMAND test_quirk_fixes)
+
+add_executable(test_gravefix test_gravefix.c ../patches/gravefix/gravefix.c)
+target_include_directories(test_gravefix PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME gravefix COMMAND test_gravefix)
