@@ -43,3 +43,8 @@ route_add_cleanup
 residence_same_owner=building_transfer+0x48
 residence_choose_home=building_transfer+0xeb
 residence_finish_choice=HE_GEBAEUDE_BAUEN_finish+0xe5c
+
+# Reviewed settlementdisplay interfaces and patch sites.
+ransom_display_share=fight_offer_dialog+0x4e0
+ransom_ninety_percent
+divorce_display_adjustment=divorce_dialog+0x1bd
