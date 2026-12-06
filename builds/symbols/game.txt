@@ -93,3 +93,7 @@ alchemy_exhausted_message=ui_alchemist_formula_book+0x6bf
 alchemy_find_alchemist=residence_lord+0x0
 alchemy_has_formula_slot=resident_has_free_slot+0x0
 alchemy_show_message=FUN_00526120+0x0
+
+# Shadowfix 0.1.2 room grid initialization.
+shadow_init
+shadow_grid_store=shadow_init+0x34

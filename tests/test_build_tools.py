@@ -111,15 +111,28 @@ class BuildTools(unittest.TestCase):
             stage = root / "build/stage/e1400patch"
             stage.mkdir(parents=True)
             (stage / "server.dll").write_bytes(b"own packaging fixture")
+            tables = stage / "builds"
+            tables.mkdir()
+            table = tables / "sample.ini"
+            table.write_text("[build]\nid=sample\ntarget=game\n[symbols]\nknown=0x1000,0x00000000\n")
             (root / "build/version.txt").write_text("1.2.3")
             module = root / "build/stage/patches/example"
             module.mkdir(parents=True)
-            (module / "patch.ini").write_text("[patch]\nid=example\nversion=1.0.0\napi=2\ntargets=game\n")
+            (module / "patch.ini").write_text(
+                "[patch]\nid=example\nversion=1.0.0\napi=2\ntargets=game\n"
+                "[builds]\ngame=sample\n[symbols]\ngame=known\n"
+            )
             with (
                 patch.object(packaging_tool, "ROOT", root),
                 patch.object(sys, "argv", ["package.py"]),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
+                self.assertEqual(packaging_tool.main(), 0)
+                table.write_text("[build]\nid=sample\ntarget=game\n[symbols]\n")
+                with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                    self.assertEqual(packaging_tool.main(), 1)
+                self.assertIn("packaged build sample lacks known", stderr.getvalue())
+                table.write_text("[build]\nid=sample\ntarget=game\n[symbols]\nknown=0x1000,0x00000000\n")
                 self.assertEqual(packaging_tool.main(), 0)
             release = json.loads((root / "dist/release.json").read_text())
             self.assertEqual(release["patch_api"], 2)

@@ -38,6 +38,39 @@ def manifest(path: Path) -> configparser.ConfigParser:
     return parser
 
 
+def archive_ini(archive: zipfile.ZipFile, name: str) -> configparser.ConfigParser:
+    parser = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=(";",))
+    parser.optionxform = str
+    parser.read_string(archive.read(name).decode("utf-8"), source=name)
+    return parser
+
+
+def check_packaged_modules(loader: Path, modules: list[tuple[Path, str]]) -> None:
+    with zipfile.ZipFile(loader) as archive:
+        tables = [
+            archive_ini(archive, name)
+            for name in archive.namelist()
+            if re.fullmatch(r"e1400patch/builds/[^/]+\.ini", name)
+        ]
+    builds = {(table["build"]["target"], table["build"]["id"]): table for table in tables}
+    for path, manifest_name in modules:
+        with zipfile.ZipFile(path) as archive:
+            patch = archive_ini(archive, manifest_name)
+        for target in patch["patch"]["targets"].split(","):
+            target = target.strip()
+            symbols = set(filter(None, map(str.strip, patch.get("symbols", target, fallback="").split(","))))
+            for build_id in patch["builds"][target].split(","):
+                build_id = build_id.strip()
+                if build_id == "*" and not symbols:
+                    continue
+                table = builds.get((target, build_id))
+                if table is None:
+                    raise ValueError(f"{path.name}: packaged loader lacks {target} build {build_id}")
+                missing = symbols - set(table["symbols"])
+                if missing:
+                    raise ValueError(f"{path.name}: packaged build {build_id} lacks {', '.join(sorted(missing))}")
+
+
 def add_tree(archive: zipfile.ZipFile, source: Path, prefix: str) -> None:
     for file in sorted(source.rglob("*")):
         if file.is_file() and file.suffix.lower() not in SKIP_SUFFIXES:
@@ -96,6 +129,7 @@ def main() -> int:
         {"id": "e1400patch", "kind": "loader", "version": version, "api": api, "archive": "e1400patch.zip"}
     )
 
+    modules = []
     for kind_dir in ("patches", "mods"):
         for directory in sorted((stage / kind_dir).glob("*")) if (stage / kind_dir).exists() else []:
             if not (directory / "patch.ini").exists():
@@ -109,6 +143,7 @@ def main() -> int:
                 patch_version,
                 lambda archive, d=directory, k=kind_dir, i=patch_id: add_tree(archive, d, f"{k}/{i}"),
             )
+            modules.append((out / f"{patch_id}.zip", f"{kind_dir}/{directory.name}/patch.ini"))
             release["packages"].append(
                 {
                     "id": patch_id,
@@ -122,6 +157,12 @@ def main() -> int:
                     "archive": f"{patch_id}.zip",
                 }
             )
+
+    try:
+        check_packaged_modules(out / "e1400patch.zip", modules)
+    except (ValueError, KeyError, configparser.Error) as error:
+        print(f"package compatibility: {error}", file=sys.stderr)
+        return 1
 
     gfxfix = stage / "gfxfix" / "d3d8.dll"
     if gfxfix.exists():

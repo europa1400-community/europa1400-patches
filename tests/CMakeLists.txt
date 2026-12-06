@@ -117,3 +117,7 @@ add_test(NAME gravefix COMMAND test_gravefix)
 add_executable(test_alchemyfix test_alchemyfix.c)
 target_include_directories(test_alchemyfix PRIVATE "${PROJECT_SOURCE_DIR}/include")
 add_test(NAME alchemyfix COMMAND test_alchemyfix)
+
+add_executable(test_shadowfix test_shadowfix.c)
+target_link_libraries(test_shadowfix PRIVATE e1400patch_core minhook)
+add_test(NAME shadowfix COMMAND test_shadowfix "${PROJECT_SOURCE_DIR}/patches/shadowfix")
