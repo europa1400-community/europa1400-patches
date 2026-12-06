@@ -102,3 +102,23 @@ add_test(NAME messagefilter_wheel COMMAND test_messagefilter)
 add_executable(test_messagefilter_notifications test_messagefilter_notifications.c)
 target_include_directories(test_messagefilter_notifications PRIVATE "${PROJECT_SOURCE_DIR}/include")
 add_test(NAME messagefilter_notifications COMMAND test_messagefilter_notifications)
+
+add_executable(test_crash_patches test_crash_patches.c)
+target_include_directories(test_crash_patches PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME crash_patches COMMAND test_crash_patches)
+
+add_executable(test_residencefix test_residencefix.c)
+target_include_directories(test_residencefix PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME residencefix COMMAND test_residencefix)
+
+add_executable(test_quirk_fixes test_quirk_fixes.c)
+target_include_directories(test_quirk_fixes PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME quirk_fixes COMMAND test_quirk_fixes)
+
+add_executable(test_gravefix test_gravefix.c ../patches/gravefix/gravefix.c)
+target_include_directories(test_gravefix PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME gravefix COMMAND test_gravefix)
+
+add_executable(test_alchemyfix test_alchemyfix.c)
+target_include_directories(test_alchemyfix PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME alchemyfix COMMAND test_alchemyfix)
