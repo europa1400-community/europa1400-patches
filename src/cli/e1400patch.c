@@ -104,7 +104,13 @@ static void list_kind(const char *title, const char *dir, E1400Target target, co
     for (unsigned i = 0; i < count; i++) {
         const E1400Manifest *manifest = &manifests[i];
         char why[256] = "";
-        int compatible = !(manifest->targets & (1u << target)) || !e1400_manifest_check(manifest, target, build, why, sizeof(why));
+        E1400Build local = {0};
+        int compatible = manifest->api <= E1400_PATCH_API_VERSION;
+        if (!compatible)
+            snprintf(why, sizeof(why), "needs patch API %u", manifest->api);
+        else if (manifest->targets & (1u << target))
+            compatible = !e1400_manifest_check(manifest, target, build, &local, why, sizeof(why));
+        free(local.symbols);
         printf("  %-16s %-10s %-8s %s%s%s\n", manifest->id, manifest->version,
                e1400_manifest_enabled(manifest, g_paths.config) ? "enabled" : "disabled", compatible ? "ok" : "incompatible",
                why[0] ? ": " : "", why);

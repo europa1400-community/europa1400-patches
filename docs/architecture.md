@@ -73,7 +73,7 @@ inherited Wine environment. Wine runtime compatibility still requires an integra
 1. First attach: read `e1400patch.ini`, `builds/`, the manifests in `patches/` and `mods/`; drop disabled patches, patches
    for a newer API, missing requirements and conflicts; load the remaining modules.
 2. Attach of a target: SHA-256 of the target file -> build table. For every patch that targets it: the build must be
-   listed in the manifest and every declared symbol must exist in the table; then `e1400_patch_apply(api, target)`.
+   listed in the manifest and every declared symbol must exist in the shared or patch-local table; then `e1400_patch_apply(api, target)`.
 3. The patch queues hooks and API v2 memory edits. After `apply` returns 0, every reservation is revalidated and changes
    commit as one transaction. A callback or activation failure discards or rolls back all changes for this patch/target.
    A rejected mutation poisons a v2 transaction even if its callback ignores the error. Irrecoverable rollback terminates

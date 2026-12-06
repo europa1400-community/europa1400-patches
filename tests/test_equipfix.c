@@ -13,8 +13,9 @@ static void __cdecl fake_destroy_window(int32_t window)
         removed_windows[removed_count++] = window;
 }
 
-static void *fake_symbol(E1400Target target, const char *name)
+static void *fake_symbol(const E1400PatchApi *api, E1400Target target, const char *name)
 {
+    (void)api;
     if (target != E1400_TARGET_GAME)
         return NULL;
     if (strcmp(name, "equipment_worker_remove") == 0)
@@ -64,7 +65,7 @@ int main(void)
     memcpy(rows_operand + 1, &background_address, sizeof(background_address));
     api.api_version = E1400_PATCH_API_VERSION;
     api.struct_size = sizeof(api);
-    api.symbol = fake_symbol;
+    api.patch_symbol = fake_symbol;
     api.edit_memory = check_edit;
     if (e1400_patch_apply(&api, E1400_TARGET_GAME) != E1400_OK)
         return 1;

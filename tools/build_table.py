@@ -130,6 +130,7 @@ def main() -> int:
         "--decomp", default=env.get("DECOMP_DIR"), help="decompilation repository (default: DECOMP_DIR)"
     )
     parser.add_argument("--symbols", help="symbol list (default: builds/symbols/<target>.txt)")
+    parser.add_argument("--output", type=Path, help="output table (default: builds/<id>.ini)")
     args = parser.parse_args()
 
     if not args.decomp:
@@ -168,7 +169,7 @@ def main() -> int:
             missing.append(name)
             continue
         lines.append(f"{name}=0x{rva:08x},0x{signature:08x}")
-    out = ROOT / "builds" / f"{args.id}.ini"
+    out = args.output or ROOT / "builds" / f"{args.id}.ini"
     out.write_text("\n".join(lines) + "\n", encoding="ascii", newline="\r\n")
     print(f"{out}: {len(wanted) - len(missing)} symbol(s)")
     for name in missing:

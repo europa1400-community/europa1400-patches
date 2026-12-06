@@ -62,6 +62,7 @@ static Target g_targets[E1400_TARGET_COUNT];
 static Hook g_hooks[MAX_HOOKS];
 static unsigned g_hook_count;
 static Patch *g_applying;
+static const E1400Build *g_apply_symbols;
 static E1400Target g_apply_target;
 static DWORD g_apply_thread;
 static E1400Result g_apply_error;
@@ -236,6 +237,14 @@ static void *api_symbol(E1400Target target, const char *name)
     return symbol && verify_symbol(target, symbol) ? (uint8_t *)g_targets[target].module + symbol->rva : NULL;
 }
 
+static void *__cdecl api_patch_symbol(const E1400PatchApi *self, E1400Target target, const char *name)
+{
+    const E1400Symbol *symbol;
+    if (!name || mutation_allowed(self, target)) return NULL;
+    symbol = e1400_manifest_symbol(g_targets[target].build, g_apply_symbols, name);
+    return symbol && verify_symbol(target, symbol) ? (uint8_t *)g_targets[target].module + symbol->rva : NULL;
+}
+
 static Hook *hook_add(Patch *owner, E1400Target target, int kind, void *address, void *range, size_t size)
 {
     Hook *hook = NULL;
@@ -312,7 +321,7 @@ static int api_hook(const E1400PatchApi *self, E1400Target target, const char *n
     E1400Result result = mutation_allowed(self, target);
     void *address;
     if (result) return reject_change(result);
-    address = api_symbol(target, name);
+    address = api_patch_symbol(self, target, name);
     if (!address) return reject_change(E1400_ERROR_SYMBOL);
     return api_hook_address(self, address, detour, original);
 }
@@ -387,7 +396,7 @@ static E1400Result __cdecl api_edit_memory(const E1400PatchApi *self, const E140
     slot = &g_targets[edit->target];
     if (!e1400_list_contains(g_applying->manifest.symbols[edit->target], edit->symbol))
         return reject_change(E1400_ERROR_SYMBOL);
-    symbol = e1400_build_symbol(slot->build, edit->symbol);
+    symbol = e1400_manifest_symbol(slot->build, g_apply_symbols, edit->symbol);
     if (!symbol) return reject_change(E1400_ERROR_SYMBOL);
     if (symbol->rva > UINT32_MAX - edit->offset) return reject_change(E1400_ERROR_RANGE);
     rva = symbol->rva + edit->offset;
@@ -557,7 +566,7 @@ static void load_modules(void)
         Patch *patch = &g_patches[i];
         patch->api = (E1400PatchApi){E1400_PATCH_API_VERSION, sizeof(E1400PatchApi), patch->manifest.id, patch->manifest.dir,
                                      api_log, api_setting, api_setting_int, api_target, api_symbol, api_hook,
-                                     api_hook_address, api_hook_import, api_edit_memory, api_result_string};
+                                     api_hook_address, api_hook_import, api_edit_memory, api_result_string, api_patch_symbol};
         e1400_log("%s %s %s loaded (%s)", patch->manifest.kind, patch->manifest.id, patch->manifest.version, patch->manifest.dir);
     }
 }
@@ -652,6 +661,7 @@ __declspec(dllexport) int __cdecl e1400_attach(E1400Target target, HMODULE modul
         int progress = 0;
         for (unsigned i = 0; i < g_patch_count; i++) {
             Patch *patch = &g_patches[i];
+            E1400Build local;
             char why[256];
             int result, ready;
             if (done[i]) continue;
@@ -664,17 +674,32 @@ __declspec(dllexport) int __cdecl e1400_attach(E1400Target target, HMODULE modul
                 e1400_log("%s: not applied to %s: required patch did not apply", patch->manifest.id, e1400_target_name(target));
                 continue;
             }
-            if (e1400_manifest_check(&patch->manifest, target, slot->build, why, sizeof(why))) {
+            if (e1400_manifest_check(&patch->manifest, target, slot->build, &local, why, sizeof(why))) {
                 e1400_log("%s: not applied to %s: %s", patch->manifest.id, e1400_target_name(target), why);
                 continue;
             }
+            unsigned symbol_index;
+            for (symbol_index = 0; symbol_index < local.symbol_count; symbol_index++) {
+                if (!verify_symbol(target, &local.symbols[symbol_index])) {
+                    e1400_log("%s: not applied to %s: invalid signature for patch-local symbol %s",
+                              patch->manifest.id, e1400_target_name(target), local.symbols[symbol_index].name);
+                    break;
+                }
+            }
+            if (symbol_index < local.symbol_count) {
+                free(local.symbols);
+                continue;
+            }
             g_applying = patch;
+            g_apply_symbols = &local;
             g_apply_target = target;
             g_apply_thread = GetCurrentThreadId();
             g_apply_error = E1400_OK;
             result = patch->apply(&patch->api, target);
             if (!result && g_apply_error) result = g_apply_error;
             g_applying = NULL;
+            g_apply_symbols = NULL;
+            free(local.symbols);
             g_apply_thread = 0;
             if (result) {
                 hooks_remove(patch, target);

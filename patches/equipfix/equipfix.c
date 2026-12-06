@@ -45,14 +45,14 @@ E1400_PATCH_EXPORT int __cdecl e1400_patch_apply(const E1400PatchApi *api, E1400
     const uint8_t *site, *rows_operand;
     uint32_t background_address, displacement;
 
-    if (!api || target != E1400_TARGET_GAME || api->api_version < 2 ||
-        api->struct_size < offsetof(E1400PatchApi, edit_memory) + sizeof(api->edit_memory) ||
-        !api->symbol || !api->edit_memory)
+    if (!api || target != E1400_TARGET_GAME || api->api_version < 3 ||
+        api->struct_size < offsetof(E1400PatchApi, patch_symbol) + sizeof(api->patch_symbol) ||
+        !api->patch_symbol || !api->edit_memory)
         return E1400_ERROR_ARGUMENT;
 
-    site = api->symbol(target, "equipment_worker_remove");
-    rows_operand = api->symbol(target, "equipment_rows_operand");
-    destroy_window = api->symbol(target, "ui_window_destroy");
+    site = api->patch_symbol(api, target, "equipment_worker_remove");
+    rows_operand = api->patch_symbol(api, target, "equipment_rows_operand");
+    destroy_window = api->patch_symbol(api, target, "ui_window_destroy");
     if (!site || !rows_operand || !destroy_window)
         return E1400_ERROR_SYMBOL;
 

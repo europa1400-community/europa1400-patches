@@ -79,7 +79,8 @@ target_link_libraries(test_edits PRIVATE e1400patch_core)
 add_dependencies(test_edits fixture_test_loader fixture_edit_patch fixture_target)
 foreach(scenario success bad_hash fail_apply overlap bad_size bad_flags wrong_target null_data bad_data undeclared
     empty too_long overflow hotpatch hook_then_edit edit_then_hook relocation iat future_size external_change
-    protect_fail write_fail flush_fail restore_fail hook_fail fatal_rollback tampered_symbol tampered_relocation cross_page conflict dependency failed_dependency cycle failed_dependency_load)
+    protect_fail write_fail flush_fail restore_fail hook_fail fatal_rollback tampered_symbol tampered_relocation cross_page conflict dependency failed_dependency cycle failed_dependency_load
+    local_symbols local_wrong_build local_bad_signature)
     add_test(NAME edits_${scenario} COMMAND test_edits
         $<TARGET_FILE:fixture_test_loader> $<TARGET_FILE:fixture_target> $<TARGET_FILE:fixture_edit_patch>
         "${CMAKE_BINARY_DIR}/test-work" "${scenario}")

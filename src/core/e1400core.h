@@ -147,9 +147,11 @@ int e1400_manifest_load(E1400Manifest *manifest, const char *dir);
 unsigned e1400_manifests_scan(E1400Manifest *out, unsigned max, const char *dir);
 /* Enabled per e1400patch.ini [patches] <id>=0/1, else the manifest default. */
 int e1400_manifest_enabled(const E1400Manifest *manifest, const char *config);
-/* Checks a manifest against a build: 0 when the build is listed and all declared symbols are in its table; otherwise a
- * short reason in why. */
-int e1400_manifest_check(const E1400Manifest *manifest, E1400Target target, const E1400Build *build, char *why, size_t size);
+/* Checks the supported build and loads its optional patch-local symbols.
+ * The caller frees local->symbols after a successful check. */
+int e1400_manifest_check(const E1400Manifest *manifest, E1400Target target, const E1400Build *build,
+                         E1400Build *local, char *why, size_t size);
+const E1400Symbol *e1400_manifest_symbol(const E1400Build *build, const E1400Build *local, const char *name);
 
 /* ---- loader runtime (e1400patch.dll) ---------------------------------------------------------------------------------- */
 

@@ -74,11 +74,12 @@ static void unit_tests(const char *work)
         CHECK(build.symbol_count == 2 && !strcmp(build.sha256, sha256));
         CHECK(e1400_build_symbol(&build, "alpha")->rva == 0x1000 && e1400_build_symbol(&build, "alpha")->signature == 0x12345678u);
         {
+            E1400Build local;
             char why[256];
-            CHECK(!e1400_manifest_check(&manifest, E1400_TARGET_SERVER, &build, why, sizeof(why)));
+            CHECK(!e1400_manifest_check(&manifest, E1400_TARGET_SERVER, &build, &local, why, sizeof(why)));
             build.symbol_count = 1; /* beta missing */
-            CHECK(e1400_manifest_check(&manifest, E1400_TARGET_SERVER, &build, why, sizeof(why)) && strstr(why, "beta"));
-            CHECK(e1400_manifest_check(&manifest, E1400_TARGET_SERVER, NULL, why, sizeof(why)));
+            CHECK(e1400_manifest_check(&manifest, E1400_TARGET_SERVER, &build, &local, why, sizeof(why)) && strstr(why, "beta"));
+            CHECK(e1400_manifest_check(&manifest, E1400_TARGET_SERVER, NULL, &local, why, sizeof(why)));
         }
         free(build.symbols);
     }

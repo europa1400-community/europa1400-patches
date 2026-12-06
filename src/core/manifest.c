@@ -87,27 +87,40 @@ int e1400_manifest_enabled(const E1400Manifest *manifest, const char *config)
     return e1400_ini_get_int(config, "patches", manifest->id, manifest->enabled_default) != 0;
 }
 
-int e1400_manifest_check(const E1400Manifest *manifest, E1400Target target, const E1400Build *build, char *why, size_t size)
+int e1400_manifest_check(const E1400Manifest *manifest, E1400Target target, const E1400Build *build,
+                         E1400Build *local, char *why, size_t size)
 {
     const char *symbols = manifest->symbols[target];
+
+    memset(local, 0, sizeof(*local));
     if (!(manifest->targets & (1u << target))) {
         snprintf(why, size, "does not target %s", e1400_target_name(target));
         return -1;
     }
-    if (strcmp(manifest->builds[target], "*")) {
-        if (!build) {
-            snprintf(why, size, "unknown %s build", e1400_target_name(target));
-            return -1;
-        }
-        if (!e1400_list_contains(manifest->builds[target], build->id)) {
-            snprintf(why, size, "build %s not supported (supports: %s)", build->id, manifest->builds[target]);
-            return -1;
-        }
-    } else if (symbols[0] && !build) {
-        snprintf(why, size, "uses symbols but the %s build is unknown", e1400_target_name(target));
+    if (!build && (strcmp(manifest->builds[target], "*") || symbols[0])) {
+        snprintf(why, size, "unknown %s build", e1400_target_name(target));
         return -1;
     }
-    /* every declared symbol must be in the build table */
+    if (build && !e1400_list_contains(manifest->builds[target], build->id)) {
+        snprintf(why, size, "build %s not supported (supports: %s)", build->id, manifest->builds[target]);
+        return -1;
+    }
+    if (build && manifest->api >= 3) {
+        char dir[E1400_PATH], file[E1400_PATH], name[E1400_NAME + 4];
+        if (build->id[strspn(build->id, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")]) {
+            snprintf(why, size, "invalid build id %s", build->id);
+            return -1;
+        }
+        snprintf(name, sizeof(name), "%s.ini", build->id);
+        e1400_path_join(dir, sizeof(dir), manifest->dir, "builds");
+        e1400_path_join(file, sizeof(file), dir, name);
+        if (e1400_path_exists(file) &&
+            (e1400_build_load(local, file) || _stricmp(local->id, build->id) ||
+             _stricmp(local->target, e1400_target_name(target)) || strcmp(local->sha256, build->sha256))) {
+            snprintf(why, size, "invalid patch-local table for build %s", build->id);
+            goto fail;
+        }
+    }
     while (*symbols) {
         char name[E1400_NAME];
         size_t length;
@@ -115,12 +128,23 @@ int e1400_manifest_check(const E1400Manifest *manifest, E1400Target target, cons
         length = strcspn(symbols, ", ");
         if (!length) break;
         snprintf(name, sizeof(name), "%.*s", (int)length, symbols);
-        if (!e1400_build_symbol(build, name)) {
+        if (!e1400_manifest_symbol(build, local, name)) {
             snprintf(why, size, "symbol %s missing in build %s", name, build ? build->id : "?");
-            return -1;
+            goto fail;
         }
         symbols += length;
     }
     why[0] = 0;
     return 0;
+
+fail:
+    free(local->symbols);
+    memset(local, 0, sizeof(*local));
+    return -1;
+}
+
+const E1400Symbol *e1400_manifest_symbol(const E1400Build *build, const E1400Build *local, const char *name)
+{
+    const E1400Symbol *symbol = e1400_build_symbol(local, name);
+    return symbol ? symbol : e1400_build_symbol(build, name);
 }

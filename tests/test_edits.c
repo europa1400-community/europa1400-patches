@@ -133,6 +133,11 @@ int main(int argc, char **argv)
             e1400_ini_set(path, "symbols", names[i], value);
         }
     }
+    int local_symbols = !strncmp(scenario, "local_", 6);
+    if (local_symbols) {
+        mode = "local_mixed";
+        success = !strcmp(scenario, "local_symbols");
+    }
     if (!strcmp(scenario, "bad_hash")) { mode = scenario; expected = E1400_ERROR_SIGNATURE; success = 0; }
     if (!strcmp(scenario, "fail_apply")) { mode = scenario; success = 0; }
     if (!strcmp(scenario, "overlap")) { mode = scenario; expected = E1400_ERROR_CONFLICT; success = 0; }
@@ -189,6 +194,32 @@ int main(int argc, char **argv)
     hash = e1400_fnv1a(address + (offset < 16 ? offset : 0), length && length <= 16 ? length : 4);
     patch = install(argv[3], "edit", mode, site, offset, length, hash, "", 100);
     CHECK(patch != NULL);
+    if (local_symbols) {
+        char folder[E1400_PATH], manifest[E1400_PATH], local_table[E1400_PATH];
+        e1400_path_join(folder, sizeof(folder), patches, "edit");
+        e1400_path_join(manifest, sizeof(manifest), folder, "patch.ini");
+        e1400_ini_set(manifest, "patch", "api", "3");
+        e1400_path_join(folder, sizeof(folder), patches, "edit/builds");
+        CreateDirectoryA(folder, NULL);
+        e1400_path_join(local_table, sizeof(local_table), folder, "edits-target.ini");
+        DeleteFileA(local_table);
+        CHECK(!e1400_ini_set(local_table, "build", "id", "edits-target"));
+        CHECK(!e1400_ini_set(local_table, "build", "target", "server"));
+        CHECK(!e1400_ini_set(local_table, "build", "sha256", sha));
+        const char *names[] = {"edit_cells", "target_add"};
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
+            e1400_ini_get(path, "symbols", names[i], "", value, sizeof(value));
+            CHECK(value[0] && !e1400_ini_set(local_table, "symbols", names[i], value));
+            CHECK(!e1400_ini_set(path, "symbols", names[i], NULL));
+        }
+        if (!strcmp(scenario, "local_wrong_build"))
+            e1400_ini_set(local_table, "build", "sha256", "0000000000000000000000000000000000000000000000000000000000000000");
+        if (!strcmp(scenario, "local_bad_signature")) {
+            rva = (uint32_t)(cells - (uint8_t *)target);
+            snprintf(value, sizeof(value), "0x%08x,0x%08x", rva, e1400_image_signature(&image, rva) ^ 1);
+            e1400_ini_set(local_table, "symbols", "edit_cells", value);
+        }
+    }
     if (!strcmp(scenario, "relocation")) {
         e1400_path_join(path, sizeof(path), patches, "edit\\patch.ini");
         e1400_ini_set(path, "symbols", "server", "edit_pointer");
@@ -237,7 +268,11 @@ int main(int argc, char **argv)
     CHECK(observed && late);
     if (strcmp(scenario, "edit_then_hook")) CHECK(observed() == expected);
     else CHECK(observed() != E1400_OK);
-    if (strcmp(scenario, "cycle") && strcmp(scenario, "failed_dependency_load")) CHECK(late() == E1400_ERROR_PHASE);
+    if (strcmp(scenario, "cycle") && strcmp(scenario, "failed_dependency_load") && (!local_symbols || success))
+        CHECK(late() == E1400_ERROR_PHASE);
+    if (!strcmp(scenario, "local_wrong_build")) CHECK(log_contains("invalid patch-local table"));
+    if (!strcmp(scenario, "local_bad_signature")) CHECK(log_contains("invalid signature for patch-local symbol"));
+    if (local_symbols && success) CHECK(add(2, 3) == 105);
     memcpy(live, address, sizeof(live));
     if (success) {
         for (unsigned i = 0; i < length; i++) CHECK(live[offset + i] == 0x5a);

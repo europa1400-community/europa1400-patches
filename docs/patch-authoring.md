@@ -111,3 +111,24 @@ with a hash generated from the original file; the release includes a standalone 
 original game bytes are needed in a patch package. Function hooks, import slots and edits cannot overlap. Changes are
 registered during apply only, take effect after successful commit, and require a restart for game mods. There is no
 live unloading or general mid-function hook API.
+
+## Patch-local build tables
+
+A patch can ship `builds/<build-id>.ini` inside its own folder. Set
+`api=3` in the manifest and list the supported build IDs and required
+symbols as usual. The loader identifies the game through its shared build
+table. The local table must match that build's ID, target, and SHA-256.
+It supplies symbols only for the patch that ships it.
+
+During apply, use `api->patch_symbol(api, target, name)` to resolve local
+symbols, with shared symbols as the fallback. Named hooks and memory edits
+use the same lookup order. `api->symbol(target, name)` continues to read
+the shared table. A local symbol with the same name takes precedence for
+that patch, and each local signature is checked against the loaded game
+before the patch runs.
+
+Generate the table with `tools/build_table.py --symbols <symbol-list>
+--output patches/<id>/builds/<build-id>.ini` alongside the usual build
+arguments. Stage the table under the patch's directory with CMake, as in
+[Equip Fix](../patches/equipfix/CMakeLists.txt). The ZIP then contains its
+manifest, DLL, and symbols under one patch folder.

@@ -53,7 +53,7 @@ E1400_PATCH_EXPORT int __cdecl e1400_patch_apply(const E1400PatchApi *api, E1400
     saved_edit.replacement = "replacement";
     if (!strcmp(mode, "hotpatch"))
         if (api->hook(api, target, "hotpatch_entry", (void *)add, (void **)&original_add)) return 93;
-    if (!strcmp(mode, "hook_then_edit") || !strcmp(mode, "mixed"))
+    if (!strcmp(mode, "hook_then_edit") || !strcmp(mode, "mixed") || !strcmp(mode, "local_mixed"))
         if (api->hook(api, target, "target_add", (void *)add, (void **)&original_add)) return 90;
     if (!strcmp(mode, "success") || !strcmp(mode, "fail_apply") || !strcmp(mode, "bad_hash") || !strcmp(mode, "mixed") || !strcmp(mode, "late_hook"))
         if (api->hook_import(api, target, "KERNEL32.dll", "GetTickCount", (void *)ticks, &original_ticks)) return 91;
@@ -65,7 +65,13 @@ E1400_PATCH_EXPORT int __cdecl e1400_patch_apply(const E1400PatchApi *api, E1400
     if (!strcmp(mode, "null_data")) edit.replacement = NULL;
     if (!strcmp(mode, "bad_data")) edit.replacement = (const void *)1;
     if (!strcmp(mode, "undeclared")) edit.symbol = "edit_pointer";
-    address = api->symbol(target, site);
+    if (!strcmp(mode, "local_mixed")) {
+        if (api->api_version < 3 || !api->patch_symbol || api->symbol(target, site)) return 95;
+        address = api->patch_symbol(api, target, site);
+        if (!address) return 96;
+    } else {
+        address = api->symbol(target, site);
+    }
     if (address) memcpy(before, address, sizeof(before));
     observed = api->edit_memory(api, &edit);
     api->log(api, "edit result %ld: %s", (long)observed, api->result_string(observed));

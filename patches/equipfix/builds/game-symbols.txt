@@ -1,0 +1,3 @@
+equipment_worker_remove=equipment_refresh+0xac
+equipment_rows_operand=equipment_rows_init+0x1
+ui_window_destroy

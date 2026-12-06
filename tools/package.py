@@ -56,6 +56,14 @@ def check_packaged_modules(loader: Path, modules: list[tuple[Path, str]]) -> Non
     for path, manifest_name in modules:
         with zipfile.ZipFile(path) as archive:
             patch = archive_ini(archive, manifest_name)
+            local_prefix = manifest_name.rsplit("/", 1)[0] + "/builds/"
+            local_tables = {
+                name[len(local_prefix):-4]: archive_ini(archive, name)
+                for name in archive.namelist()
+                if name.startswith(local_prefix) and name.endswith(".ini") and "/" not in name[len(local_prefix):]
+            }
+        if local_tables and patch.getint("patch", "api", fallback=0) < 3:
+            raise ValueError(f"{path.name}: patch-local build tables require API 3")
         for target in patch["patch"]["targets"].split(","):
             target = target.strip()
             symbols = set(filter(None, map(str.strip, patch.get("symbols", target, fallback="").split(","))))
@@ -66,9 +74,20 @@ def check_packaged_modules(loader: Path, modules: list[tuple[Path, str]]) -> Non
                 table = builds.get((target, build_id))
                 if table is None:
                     raise ValueError(f"{path.name}: packaged loader lacks {target} build {build_id}")
-                missing = symbols - set(table["symbols"])
+                available = set(table["symbols"]) if table.has_section("symbols") else set()
+                local = local_tables.pop(build_id, None)
+                if local is not None:
+                    if any(local.get("build", key, fallback="") != table["build"][key]
+                           for key in ("id", "target", "sha256")):
+                        raise ValueError(f"{path.name}: patch-local build {build_id} does not match packaged loader")
+                    if local.has_section("symbols"):
+                        available.update(local["symbols"])
+                missing = symbols - available
                 if missing:
                     raise ValueError(f"{path.name}: packaged build {build_id} lacks {', '.join(sorted(missing))}")
+
+        if local_tables:
+            raise ValueError(f"{path.name}: unlisted patch-local builds {', '.join(sorted(local_tables))}")
 
 
 def add_tree(archive: zipfile.ZipFile, source: Path, prefix: str) -> None:

@@ -134,9 +134,25 @@ class BuildTools(unittest.TestCase):
                 self.assertIn("packaged build sample lacks known", stderr.getvalue())
                 table.write_text("[build]\nid=sample\ntarget=game\n[symbols]\nknown=0x1000,0x00000000\n")
                 self.assertEqual(packaging_tool.main(), 0)
+                identity = "[build]\nid=sample\ntarget=game\nsha256=" + "a" * 64 + "\n"
+                table.write_text(identity + "[symbols]\n")
+                local = module / "builds/sample.ini"
+                local.parent.mkdir()
+                local.write_text(identity + "[symbols]\nknown=0x1000,0x00000000\n")
+                patch_ini = module / "patch.ini"
+                patch_ini.write_text(patch_ini.read_text().replace("api=2", "api=3"))
+                self.assertEqual(packaging_tool.main(), 0)
+                with zipfile.ZipFile(root / "dist/example.zip") as archive:
+                    self.assertIn("patches/example/builds/sample.ini", archive.namelist())
+                local.write_text(local.read_text().replace("a" * 64, "b" * 64))
+                with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                    self.assertEqual(packaging_tool.main(), 1)
+                self.assertIn("patch-local build sample does not match packaged loader", stderr.getvalue())
+                local.write_text(identity + "[symbols]\nknown=0x1000,0x00000000\n")
+                self.assertEqual(packaging_tool.main(), 0)
             release = json.loads((root / "dist/release.json").read_text())
-            self.assertEqual(release["patch_api"], 2)
-            self.assertTrue(all(item["api"] == 2 for item in release["packages"]))
+            self.assertEqual(release["patch_api"], 3)
+            self.assertTrue(all(item["api"] == 3 for item in release["packages"]))
             with zipfile.ZipFile(root / "dist/e1400patch.zip") as archive:
                 for name in (
                     "include/e1400patch/patch_api.h",

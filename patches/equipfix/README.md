@@ -11,6 +11,10 @@ so a returning worker or a different occupant gets fresh controls when the row
 is reused. The existing game code still decides when a worker has left and
 where to place arriving workers.
 
+Requires German Gold 2.06, the game launch bridge, and loader API 3.
+The patch carries its own symbols in `builds/game-de-2.06.ini` inside the
+patch folder.
+
 ## Verification
 
 The `equipfix` test exercises two consecutive departures, with a neighboring

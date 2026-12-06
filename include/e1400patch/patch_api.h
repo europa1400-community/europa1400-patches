@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define E1400_PATCH_API_VERSION 2
+#define E1400_PATCH_API_VERSION 3
 
 /* Target modules a patch can change. Several targets per patch are allowed (e.g. a network fix touching server and game). */
 typedef enum E1400Target {
@@ -100,6 +100,11 @@ struct E1400PatchApi {
     E1400Result (__cdecl *edit_memory)(const E1400PatchApi *self, const E1400MemoryEdit *edit);
     /* Static English diagnostic string, valid for the lifetime of the runtime. */
     const char *(__cdecl *result_string)(E1400Result result);
+
+    /* API v3: on the apply thread for its current target, resolve a verified
+     * symbol from this patch's table first, then from the shared build table.
+     * Save the returned address if it is needed after apply. */
+    void *(__cdecl *patch_symbol)(const E1400PatchApi *self, E1400Target target, const char *name);
 };
 
 /* Size of the immutable v1 prefix: usable without requiring the newest SDK size. */
