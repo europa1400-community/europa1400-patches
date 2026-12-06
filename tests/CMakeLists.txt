@@ -122,3 +122,7 @@ add_test(NAME gravefix COMMAND test_gravefix)
 add_executable(test_alchemyfix test_alchemyfix.c)
 target_include_directories(test_alchemyfix PRIVATE "${PROJECT_SOURCE_DIR}/include")
 add_test(NAME alchemyfix COMMAND test_alchemyfix)
+
+add_executable(test_equipfix test_equipfix.c)
+target_include_directories(test_equipfix PRIVATE "${PROJECT_SOURCE_DIR}/include")
+add_test(NAME equipfix COMMAND test_equipfix)

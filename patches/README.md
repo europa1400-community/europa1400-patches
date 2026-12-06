@@ -9,3 +9,4 @@ README describing what the original does wrong and how the patch was tested. Cre
 | [fadefix](fadefix/README.md) | game (launch bridge) | building-load fades leak slots until the screen fade pool fills and later fade creation crashes |
 | [netfix](netfix/README.md) | server (host only) | messages split by VPN/Internet connections break the session; buffer overrun on invalid lengths; Nagle delay |
 | [shadowfix](shadowfix/README.md) | game (launch bridge) | coarse room shadow receivers leave large straight-edged gaps near raised geometry |
+| [equipfix](equipfix/README.md) | game (launch bridge) | departing workers leave stale weapon controls in Equip and can corrupt the HUD |
