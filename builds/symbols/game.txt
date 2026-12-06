@@ -83,3 +83,13 @@ production_selected_row_operand=production_rows+0x359
 
 # Reviewed gravefix interfaces and patch sites.
 grave_compost_filter=cemetery_grave_to_tend+0x27
+
+# Alchemist formula book actions and the localized knowledge warning.
+alchemy_improve_gate=ui_alchemist_formula_book+0x696
+alchemy_improve_submit=ui_alchemist_formula_book+0x6a7
+alchemy_invent_call=ui_alchemist_formula_book+0x6eb
+alchemy_invent_submit=post_research_recipe+0x0
+alchemy_exhausted_message=ui_alchemist_formula_book+0x6bf
+alchemy_find_alchemist=residence_lord+0x0
+alchemy_has_formula_slot=resident_has_free_slot+0x0
+alchemy_show_message=FUN_00526120+0x0
