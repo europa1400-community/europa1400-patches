@@ -1,3 +1,5 @@
+#include <stdarg.h>
+
 #define e1400_patch_apply rulerfavour_apply
 #include "../patches/rulerfavour/rulerfavour.c"
 #undef e1400_patch_apply
@@ -82,6 +84,150 @@ __declspec(naked) static int __cdecl production_shortfall(void)
     }
 }
 
+static unsigned rendered_id, rendered_owner, box_calls;
+static unsigned text_length = 2;
+static int whitespace_only;
+static const char *test_texts[0x1c0d];
+static unsigned char test_people[SABOTAGE_OWNER_SLOTS * PERSON_RECORD_SIZE];
+static unsigned test_owner;
+
+static void __cdecl synthetic_format(char *destination, uintptr_t format, ...)
+{
+    va_list arguments;
+    va_start(arguments, format);
+    rendered_id = format == 0x1701 ? (unsigned)format : va_arg(arguments, unsigned);
+    rendered_owner = format == 0x1701 ? va_arg(arguments, unsigned) : 0;
+    va_end(arguments);
+    memset(destination, whitespace_only ? ' ' : 'a', text_length);
+    destination[text_length] = '\0';
+}
+
+static int __cdecl synthetic_box(const char *text, int flags)
+{
+    if (!strcmp(text, "aa") && flags == 0)
+        ++box_calls;
+    return 0;
+}
+
+static float town_homeless = 0.25f, town_jobless = 0.27f, town_danger = 0.33f;
+static double town_justice = 0.26;
+
+__declspec(naked) static void __cdecl synthetic_town_continue(void)
+{
+    __asm {
+        mov eax, edi
+        add esp, 238h
+        pop edi
+        ret
+    }
+}
+
+__declspec(naked) static int __cdecl town_frame(void)
+{
+    __asm {
+        push edi
+        sub esp, 238h
+        mov eax, dword ptr [town_homeless]
+        mov dword ptr [esp + 14h], eax
+        mov eax, dword ptr [town_jobless]
+        mov dword ptr [esp + 18h], eax
+        mov eax, dword ptr [town_danger]
+        mov dword ptr [esp + 1ch], eax
+        fld qword ptr [town_justice]
+        jmp select_town_warning
+    }
+}
+
+__declspec(naked) static int __cdecl production_row_starts_clean(void)
+{
+    __asm {
+        push ebx
+        sub esp, 20h
+        mov dword ptr [esp + 1ch], 42
+        call begin_production_row
+        or eax, dword ptr [esp + 1ch]
+        xor ebx, 26h
+        or eax, ebx
+        add esp, 20h
+        pop ebx
+        ret
+    }
+}
+
+__declspec(naked) static int __cdecl sabotage_frame(void)
+{
+    __asm {
+        push edi
+        mov edi, 123
+        push edi
+        sub esp, 12
+        push 100
+        push dword ptr [test_owner]
+        push 1701h
+        push 0
+        push 0
+        push 0
+        call show_sabotage_receipt
+        add esp, 24h
+        pop eax
+        xor eax, edi
+        pop edi
+        ret
+    }
+}
+
+static int test_message_paths(void)
+{
+    char warning[TOWN_WARNING_CAPACITY];
+    uint16_t slot = 21;
+
+    localized_texts = test_texts;
+    person_slots = test_people;
+    test_texts[0x1c09] = "Warning heading";
+    test_texts[0x1c0a] = "Warning subject";
+    test_texts[0x1701] = "Receipt";
+    memset(test_people, 0xff, sizeof(test_people));
+    memcpy(test_people + 21 * PERSON_RECORD_SIZE, &slot, sizeof(slot));
+    format_game_text = synthetic_format;
+    show_game_box = synthetic_box;
+    town_report_continue = synthetic_town_continue;
+
+    if (town_frame() != 1 || rendered_id != 0x1c09)
+        return 0;
+    test_texts[0x1c0a] = "  \t";
+    if (town_frame() != 0)
+        return 0;
+    test_texts[0x1c0a] = "Warning subject";
+
+    test_owner = 21;
+    if (sabotage_frame() != 0 || rendered_id != 0x1701 || rendered_owner != 21 || box_calls != 1)
+        return 0;
+    test_owner = 22;
+    if (sabotage_frame() != 0 || rendered_owner != 21 || box_calls != 1)
+        return 0;
+    test_owner = 0xffff;
+    if (sabotage_frame() != 0 || rendered_owner != 21 || box_calls != 1)
+        return 0;
+
+    test_owner = 21;
+    whitespace_only = 1;
+    if (town_frame() != 0 || sabotage_frame() != 0 || box_calls != 1)
+        return 0;
+    whitespace_only = 0;
+    text_length = 0;
+    if (town_frame() != 0 || sabotage_frame() != 0 || box_calls != 1)
+        return 0;
+
+    text_length = TOWN_WARNING_CAPACITY - 1;
+    if (!format_town_warning(0.25f, 0.27f, 0.33f, 0.26, warning) ||
+        strlen(warning) != TOWN_WARNING_CAPACITY - 1)
+        return 0;
+    text_length = TOWN_WARNING_CAPACITY;
+    if (format_town_warning(0.25f, 0.27f, 0.33f, 0.26, warning) || warning[0])
+        return 0;
+    return production_row_starts_clean() == 0;
+}
+
 int main(void)
 {
     if (!test_favour())
@@ -100,5 +246,7 @@ int main(void)
     ingredient = 3;
     if (production_shortfall() != 7)
         return 5;
+    if (!test_message_paths())
+        return 6;
     return 0;
 }
