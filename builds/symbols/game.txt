@@ -101,3 +101,14 @@ shadow_grid_store=shadow_init+0x34
 # Chapel receiver filtering and projection anchor.
 nav_grid_add_object
 shadow_receiver_height
+
+# UI feedback validation and production row initialization.
+town_warning_continue=town_report+0x235
+production_row_init=production_rows+0x2e8
+sabotage_receipt_format=sabotage_dialog+0x20e
+sabotage_receipt_box=sabotage_dialog+0x21d
+uitext_message_box=FUN_00526120+0x0
+production_language_single=production_rows+0x7ca
+production_language_multiple=production_rows+0x832
+uitext_localized_texts=format_text+0x4f
+uitext_person_slots=person_by_handle+0x6

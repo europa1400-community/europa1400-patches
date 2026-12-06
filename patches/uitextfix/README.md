@@ -15,3 +15,13 @@ The `quirk_fixes` test exercises the warning thresholds and subject selection
 and the selected-ingredient write. In game, compare the warning with known
 town scores, select an ingredient in a recipe with several shortfalls, and
 confirm sabotage against a building that has changed hands.
+
+Version 0.1.1 initializes the ingredient shortfall at the start of each row.
+Outdoor production also passes the batch count before the product name in
+English, matching the localized singular and plural templates.
+The town warning requires both localized text entries and formatted output
+that fits the original warning buffer. The sabotage receipt uses a private
+formatting buffer at the original dialog call site. A vacant owner slot or
+empty receipt leaves the game's usual cleanup path to close the form.
+The regression test exercises the town and sabotage stack layouts, missing or
+unusable text, the warning buffer limit, and the production row reset.
